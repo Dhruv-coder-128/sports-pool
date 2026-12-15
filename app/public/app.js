@@ -225,6 +225,7 @@ function actWin(c, r, m, k) {
     if (!mm || !mm.ready || mm.bye || k < 0 || k >= mm.gr.length) return false;
     const st = stOf(g, c), key = r + '-' + m, was = st.res[key];
     if (was === k) delete st.res[key]; else st.res[key] = k;
+    delete st.live[key]; delete st.pp[key];
     M.clearFrom(st, r + 1); delete st.ll[r + 1];
     poolFix(g, g0, c);
     const win = rd.slots[mm.gr[k]].name, others = mm.gr.filter((x, i) => i !== k).map(x => rd.slots[x].name);
@@ -531,7 +532,59 @@ function byeDialog(c) {
     mutate((x, x0) => { const s2 = stOf(x, c); M.clearFrom(s2, 0); s2.fb = sel; poolFix(x, x0, c); return [{ kind: 'settings', text: ctxLabel(x, c) + ': ' + (sel.length ? sel.join(', ') + (sel.length > 1 ? ' get byes' : ' gets a bye') : 'no assigned byes') }]; });
   });
 }
+/* who is playing right now, across ALL games (a head taps "Call to play") */
+function liveIndex() {
+  const ix = {};
+  S.games.forEach(g => {
+    if (g.format === 'time') return;
+    const O = M.overall(g);
+    const scan = (st, B) => {
+      if (!st || !st.live) return;
+      Object.keys(st.live).forEach(k => {
+        const [r, mi] = k.split('-').map(Number), rd = B.R[r], mm = rd && rd.mt[mi];
+        if (!mm || mm.w != null || mm.bye) return;
+        mm.gr.forEach(i => { const nm = rd.slots[i].name; if (nm) M.persons(g, nm).forEach(p => { ix[p.k] = { gid: g.id, key: k, g: g.name, d: p.d }; }); });
+      });
+    };
+    if (O.P) { O.P.pools.forEach(p => scan(g.pools[p.i], p.B)); scan(g.main, O.P.fB); } else scan(g.main, O.B);
+  });
+  return ix;
+}
+function busyOf(g, rd, m, key) {
+  const ix = liveIndex(), out = [];
+  m.gr.forEach(i => { const nm = rd.slots[i].name; if (nm) M.persons(g, nm).forEach(p => { const b = ix[p.k]; if (b && !(b.gid === g.id && b.key === key)) out.push({ p: p.d, g: b.g }); }); });
+  return out;
+}
+function matchCtl(g, rd, m, mi, r, c, ed, st) {
+  if (m.bye || m.w != null || !m.ready) return '';
+  const key = r + '-' + mi, live = st && st.live && st.live[key], pp = st && st.pp && st.pp[key];
+  const busy = live ? [] : busyOf(g, rd, m, key);
+  const at = 'data-c="' + c + '" data-r="' + r + '" data-m="' + mi + '"';
+  let o = '';
+  if (live) o += '<span class="tg live">Playing now</span>';
+  if (pp) o += '<span class="tg">Postponed</span>';
+  busy.slice(0, 3).forEach(b => { o += '<span class="tg warn">' + esc(b.p) + ' is playing in ' + esc(b.g) + '</span>'; });
+  if (ed) o += '<button class="btn sm alt" data-act="call" ' + at + '>' + (live ? 'Stop' : 'Call to play') + '</button>' + (live ? '' : '<button class="btn sm alt" data-act="pp" ' + at + '>' + (pp ? 'Un-postpone' : 'Postpone') + '</button>');
+  return o ? '<div class="mctl">' + o + '</div>' : '';
+}
+function actCall(c, r, mi) {
+  mutate((g, g0) => {
+    const B0 = bracketOf(g0, c), rd = B0.R[r], mm = rd && rd.mt[mi];
+    if (!mm || !mm.ready || mm.bye || mm.w != null) return false;
+    const st = stOf(g, c), key = r + '-' + mi;
+    const names = mm.gr.map(x => rd.slots[x].name).join(' vs ');
+    if (st.live[key]) { delete st.live[key]; return []; }
+    const busy = busyOf(g0, rd, mm, key);
+    if (busy.length && !confirm(busy.map(b => b.p + ' is playing in ' + b.g).join('\n') + '\n\nCall this match anyway?')) return false;
+    st.live[key] = Date.now(); delete st.pp[key];
+    return [{ kind: 'live', text: ctxLabel(g, c) + ' · ' + rname(rd.slots.length, r) + ' · now playing: ' + names }];
+  });
+}
+function actPostpone(c, r, mi) {
+  mutate(g => { const st = stOf(g, c), key = r + '-' + mi; if (st.pp[key]) delete st.pp[key]; else st.pp[key] = 1; return []; });
+}
 function listHtml(meta, B, c, ed) {
+  const G = curGame(), st0 = ctxSt(c);
   let o = '<div class="lst">';
   B.R.forEach((rd, r) => {
     if (!rd.mt.length) return;
@@ -539,7 +592,7 @@ function listHtml(meta, B, c, ed) {
     o += '<div class="rnd"><div class="rh"><h4>' + esc(rname(rd.slots.length, r)) + '</h4><span>' + done + '/' + real.length + ' done' + (r === 0 && ed && B.per === 2 && rd.slots.length > 2 ? ' <button class="btn sm alt" data-act="fb" data-c="' + c + '" style="margin-left:8px">Give a bye</button>' : '') + '</span></div>';
     const ll = rd.slots.find(s => s.ll);
     if (ll) o += '<div class="llrow"><span class="tag ll">Lucky loser</span> ' + (ll.name ? '<b>' + esc(ll.name) + '</b>' : '<i class="note">not chosen yet</i>') + (ed ? ' <button class="btn sm alt" data-act="ll" data-c="' + c + '" data-r="' + r + '">' + (ll.name ? 'Change' : 'Choose') + '</button>' : '') + '</div>';
-    rd.mt.forEach((m, mi) => {
+    rd.mt.map((m, mi) => [m, mi]).sort((x, y) => !!(st0 && st0.pp && st0.pp[r + '-' + x[1]]) - !!(st0 && st0.pp && st0.pp[r + '-' + y[1]])).forEach(([m, mi]) => {
       if (m.bye) {
         const s = rd.slots[m.gr[0]], ok = m.forced || rd.bye.resolved;
         o += '<div class="m byeM"><span class="tag">BYE</span>' + (ok ? '<b>' + esc(s.name) + '</b>' + (m.forced ? ' has a bye (assigned)' : ' goes straight through') : '<i class="note">The bye has not been chosen yet</i>') + (ed && m.auto && rd.bye.known ? ' <button class="btn sm alt" data-act="by" data-c="' + c + '" data-r="' + r + '">' + (ok ? 'Change' : 'Choose') + '</button>' : '') + '</div>';
@@ -550,7 +603,7 @@ function listHtml(meta, B, c, ed) {
         m.gr.map((si, k) => {
           const s = rd.slots[si], label = s.name || s.ph || 'TBD', cls = m.w != null ? (m.w === k ? ' w' : ' l') : (s.name ? '' : ' ph');
           return (k ? '<span class="vs">vs</span>' : '') + '<button class="side' + cls + '" ' + (ed && m.ready ? '' : 'disabled ') + 'data-act="win" data-c="' + c + '" data-r="' + r + '" data-m="' + mi + '" data-k="' + k + '"><span>' + esc(label) + ((meta.members && s.name && meta.members[s.name]) ? '<small class="mem">' + esc(meta.members[s.name]) + '</small>' : '') + '</span>' + (s.ll ? '<i>LL</i>' : '') + (m.w === k ? ic('check', 18) : '') + '</button>';
-        }).join('') + '</div>' +
+        }).join('') + '</div>' + matchCtl(G, rd, m, mi, r, c, ed, st0) +
         (ed && m.ready ? '<input class="score" data-f="score" data-c="' + c + '" data-r="' + r + '" data-m="' + mi + '" placeholder="Score (optional), e.g. 21-15" maxlength="30" value="' + esc(sc || '') + '">' : (sc ? '<div class="scr">Score: ' + esc(sc) + '</div>' : '')) + '</div>';
     });
     o += '</div>';
@@ -563,21 +616,31 @@ function listHtml(meta, B, c, ed) {
 }
 function ctxSt(c) { const g = curGame(); if (!g) return null; return ctxKey(c) == null ? g.main : g.pools[ctxKey(c)]; }
 
+let DAYV = 'all';
+function findPlayer(q) {
+  q = M.normP(q); if (q.length < 2) return '';
+  const rows = [];
+  S.games.forEach(g => g.names.forEach(n => { const hit = M.persons(g, n).some(p => p.k.includes(q)) || (g.kind === 'solo' && M.normP(n).includes(q)); if (hit) { const pr = M.progress(g); rows.push('<button class="pf" data-act="tab" data-id="' + esc(g.id) + '"><b>' + esc(n) + '</b><span>' + esc(g.name) + (g.day ? ' · Day ' + g.day : '') + (pr.champ ? ' · finished' : pr.done ? ' · live' : '') + '</span></button>'); } }));
+  return rows.length ? rows.slice(0, 40).join('') : '<p class="note">No player found.</p>';
+}
 function homeHtml() {
-  const info = S.games.map(g => { const pr = M.progress(g), o = M.overall(g); return { g, pr, o }; });
+  const info = S.games.filter(g => DAYV === 'all' || String(g.day || 0) === DAYV).map(g => { const pr = M.progress(g), o = M.overall(g); return { g, pr, o }; });
   const tot = info.reduce((a, x) => a + x.pr.total, 0), dn = info.reduce((a, x) => a + x.pr.done, 0);
   const comp = info.filter(x => x.pr.champ).length, live = info.filter(x => !x.pr.champ && x.pr.done).length;
   const players = info.reduce((a, x) => a + x.g.names.length, 0);
   const stat = (v, l) => '<div class="stat"><b>' + v + '</b><span>' + l + '</span></div>';
   let h = '<div class="pagehead"><h2>Overview</h2><button class="btn alt sm" data-act="pdfall">' + ic('file', 15) + 'PDF of all games</button></div><div class="stats">' + stat(S.games.length, 'Games') + stat(live, 'Live now') + stat(comp, 'Completed') + stat(dn + ' / ' + tot, 'Matches played') + stat(players, 'Entries') + '</div>';
   if (!S.games.length) return h + '<div class="card"><h3>No games yet</h3><p class="note">' + (isAdmin() ? 'Use “New game” in the tab bar to create the first one.' : 'The organiser has not added any games yet. This page updates by itself.') + '</p></div>';
+  const dchip = (v, t) => '<button data-act="dayf" data-v="' + v + '" aria-pressed="' + (DAYV === v) + '">' + t + '</button>';
+  h += '<div class="card"><label class="f" for="pq">Find a player or team member</label><input class="t" id="pq" placeholder="Type a name to see all their games" autocomplete="off"><div id="pres" class="pfl"></div></div>';
+  h += '<div class="chips2" role="group" aria-label="Day">' + dchip('all', 'All days') + dchip('1', 'Day 1') + dchip('2', 'Day 2') + dchip('0', 'Not scheduled') + '</div>';
   h += '<div class="sec">Games</div><div class="gcards">' + info.map(({ g, pr, o }) => {
     const pct = pr.total ? Math.round(pr.done * 100 / pr.total) : 0;
     const st = pr.champ ? '<span class="st done">' + ic('check', 14) + 'Completed</span>' : pr.done ? '<span class="st live">Live</span>' : '<span class="st new">Not started</span>';
     const dot = SEEN && SEEN[g.id] != null && g.v > SEEN[g.id];
     const rk = (n, v) => v ? '<div class="rk' + (n === 1 ? ' r1' : '') + '"><em>' + n + '</em>' + esc(v) + '</div>' : '';
     const pod = pr.champ ? rk(1, o.champ) + (g.prizes >= 2 ? rk(2, o.ru) : '') + (g.prizes >= 3 ? rk(3, o.third) : '') : '<span class="none">Winner not decided yet</span>';
-    return '<button class="gcard" data-act="tab" data-id="' + esc(g.id) + '">' + (dot ? '<i class="nd2"></i>' : '') + '<div class="gc-top"><h4>' + esc(g.name) + '</h4>' + st + '</div><div class="gc-meta">' + g.names.length + ' ' + plural(g, g.names.length) + (g.head ? ' · ' + esc(g.head) : '') + '</div><div class="bar"><i style="width:' + pct + '%"></i></div><div class="gc-prog"><span>' + pr.done + ' of ' + pr.total + ' matches</span><span>' + pct + '%</span></div><div class="gc-pod">' + pod + '</div></button>';
+    return '<button class="gcard" data-act="tab" data-id="' + esc(g.id) + '">' + (dot ? '<i class="nd2"></i>' : '') + '<div class="gc-top"><h4>' + esc(g.name) + '</h4>' + st + '</div><div class="gc-meta">' + (g.day ? 'Day ' + g.day + ' · ' : '') + g.names.length + ' ' + plural(g, g.names.length) + (g.head ? ' · ' + esc(g.head) : '') + '</div><div class="bar"><i style="width:' + pct + '%"></i></div><div class="gc-prog"><span>' + pr.done + ' of ' + pr.total + ' matches</span><span>' + pct + '%</span></div><div class="gc-pod">' + pod + '</div></button>';
   }).join('') + '</div>';
   const recent = S.feed.slice().reverse().slice(0, 10);
   h += '<div class="sec">Latest updates</div>' + (recent.length ? '<ul class="feed all">' + recent.map(e => '<li data-act="tab" data-id="' + esc(e.gid || '__home') + '"><b>' + esc(e.text) + '</b><small>' + esc(e.g ? e.g + ' · ' : '') + esc(e.by) + ' · ' + ago(e.t) + '</small></li>').join('') + '</ul>' : '<p class="note">No updates yet. Results will appear here as they are entered.</p>');
@@ -793,6 +856,7 @@ function moreDialog() {
     '<div class="grid2"><div><label class="f">Game type</label><select class="t" id="mo-kind">' + selOpts(kindOf(g), [['solo', 'Solo (individual players)'], ['pair', 'Pairs (doubles)'], ['team', 'Teams']]) + '</select></div>' +
     '<div><label class="f">Entries are called</label><input class="t" id="mo-unit" value="' + esc(g.unit) + '" maxlength="20"></div>' +
     '<div><label class="f">Prizes</label><select class="t" id="mo-prz">' + selOpts(g.prizes, [[1, 'Winner'], [2, 'Winner + runner-up'], [3, 'Gold, silver, bronze']]) + '</select></div>' +
+    '<div><label class="f">Day</label><select class="t" id="mo-day">' + selOpts(g.day || 0, [[0, 'Not set'], [1, 'Day 1'], [2, 'Day 2']]) + '</select></div>' +
     '<div><label class="f">Extra awards (comma separated)</label><input class="t" id="mo-aw" value="' + esc(g.awards.join(', ')) + '" placeholder="Best Batsman, Best Bowler"></div></div>' +
     (admin ? '<label class="f">Head of this game</label><input class="t" id="mo-head" value="' + esc(g.head || '') + '" maxlength="40" placeholder="Name"><label class="f">Head link</label><div class="linkbox"><input readonly value="' + esc(link) + '" aria-label="Head link"><button class="btn sm" data-act="copy" data-t="' + esc(link) + '">' + ic('copy', 15) + 'Copy</button></div>' : '') +
     '<div class="row" style="margin-top:14px"><button class="btn" data-d="apply">Save</button><button class="btn alt" data-d="close">Cancel</button></div>' +
@@ -802,7 +866,8 @@ function moreDialog() {
       const kind = $('mo-kind').value, unit = M.str($('mo-unit').value, 20) || M.unitOf(kind), prz = +$('mo-prz').value;
       const aws = $('mo-aw').value.split(',').map(a => M.str(a, 40)).filter(Boolean).slice(0, 8), head = admin ? M.str($('mo-head').value, 40) : null;
       $('dlg').close();
-      mutate(x => { x.kind = kind; x.unit = unit; if (x.prizes !== prz) { x.prizes = prz; delete x.main.res.bronze; } x.awards = aws; if (head != null) x.head = head; return [{ kind: 'settings', text: 'Game settings updated.' }]; });
+      const day = +$('mo-day').value || 0;
+      mutate(x => { x.day = day; x.kind = kind; x.unit = unit; if (x.prizes !== prz) { x.prizes = prz; delete x.main.res.bronze; } x.awards = aws; if (head != null) x.head = head; return [{ kind: 'settings', text: 'Game settings updated.' }]; });
     }
     if (b.dataset.d === 'reset') { if (confirm('Clear all results (and award winners) of this game?')) { $('dlg').close(); mutate(x => { M.resetAll(x); x.aw = {}; delete POOLV[x.id]; return [{ kind: 'reset', text: 'All results were cleared.' }]; }); } }
     if (b.dataset.d === 'del') { $('dlg').close(); deleteGame(); }
@@ -922,6 +987,9 @@ document.addEventListener('click', async e => {
   if (a === 'zoom') { Z = Math.max(.5, Math.min(1.6, Math.round((Z + (+d.d) * .1) * 10) / 10)); LS.set('sd_zoom', Z); renderAll(); return; }
   if (a === 'win') return actWin(d.c, +d.r, +d.m, +d.k);
   if (a === 'bz') return actBronze(+d.i);
+  if (a === 'call') return actCall(d.c, +d.r, +d.m);
+  if (a === 'pp') return actPostpone(d.c, +d.r, +d.m);
+  if (a === 'dayf') { DAYV = d.v; renderAll(); return; }
   if (a === 'fb') return byeDialog(d.c);
   if (a === 'by') return openPick('by', d.c, +d.r);
   if (a === 'll') return openPick('ll', d.c, +d.r);
@@ -942,6 +1010,7 @@ document.addEventListener('keydown', e => {
   const h = e.target.closest && e.target.closest('.tree .hit');
   if (h && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); h.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
 });
+document.addEventListener('input', e => { if (e.target && e.target.id === 'pq') $('pres').innerHTML = findPlayer(e.target.value); });
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'ev') { api('POST', '/api/meta', { ev: t.value }).then(refresh, err => toast(err.message, { err: true })); return; }

@@ -5,7 +5,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const emptySt = () => ({ res: {}, ll: {}, by: {}, sc: {}, fb: [] });
+  const emptySt = () => ({ res: {}, ll: {}, by: {}, sc: {}, fb: [], live: {}, pp: {} });
   const clone = o => JSON.parse(JSON.stringify(o));
 
   /* ---------- deterministic "random" so every phone sees the same automatic pick ---------- */
@@ -239,6 +239,8 @@
   function clearFrom(st, q) {
     for (const k of Object.keys(st.res)) if (k === 'bronze' || +k.split('-')[0] >= q) delete st.res[k];
     for (const k of Object.keys(st.sc)) if (+k.split('-')[0] >= q) delete st.sc[k];
+    for (const k of Object.keys(st.live || {})) if (+k.split('-')[0] >= q) delete st.live[k];
+    for (const k of Object.keys(st.pp || {})) if (+k.split('-')[0] >= q) delete st.pp[k];
     for (const k of Object.keys(st.ll)) if (+k > q) delete st.ll[k];
     for (const k of Object.keys(st.by)) if (+k >= q) delete st.by[k];
   }
@@ -273,8 +275,17 @@
     for (const [k, v] of Object.entries(s.ll || {})) if (n2.test(k) && typeof v === 'string') o.ll[k] = str(v, 60);
     for (const [k, v] of Object.entries(s.by || {})) if (n2.test(k) && typeof v === 'string') o.by[k] = str(v, 60);
     for (const [k, v] of Object.entries(s.sc || {})) if (/^\d{1,2}-\d{1,3}$/.test(k) && typeof v === 'string' && v.trim()) o.sc[k] = str(v, 30);
+    for (const k of Object.keys(s.live || {})) if (/^\d{1,2}-\d{1,3}$/.test(k) && Number.isFinite(+s.live[k])) o.live[k] = Math.trunc(+s.live[k]);
+    for (const k of Object.keys(s.pp || {})) if (/^\d{1,2}-\d{1,3}$/.test(k) && s.pp[k]) o.pp[k] = 1;
     if (Array.isArray(s.fb)) o.fb = s.fb.filter(x => typeof x === 'string').map(x => str(x, 60)).filter(Boolean).slice(0, 256);
     return o;
+  }
+  /* the real people behind an entry (a team / pair lists its members) — used to spot a person in two games at once */
+  const normP = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  function persons(g, name) {
+    const mem = g && g.members && g.members[name];
+    const list = (g && g.kind !== 'solo' && mem) ? String(mem).split(/[,&]/).map(x => x.trim()).filter(Boolean) : [name];
+    return list.map(d => ({ k: normP(d), d })).filter(p => p.k);
   }
   const KINDS = ['solo', 'pair', 'team'];
   const unitOf = k => k === 'solo' ? 'Player' : k === 'pair' ? 'Pair' : 'Team';
@@ -306,6 +317,7 @@
       unit: str(g.unit, 20) || 'Team',
       kind: KINDS.includes(g.kind) ? g.kind : kindDefault(g),
       members: cleanMembers(g.members, names),
+      day: int(g.day, 0, 2, 0),
       format: ['knockout', 'multi', 'time'].includes(g.format) ? g.format : 'knockout',
       per: int(g.per, 3, 6, 4),
       tdir: g.tdir === 'high' ? 'high' : 'low',
@@ -326,11 +338,11 @@
     };
   }
   const newGame = (id, name, unit, count, prizes, extra) => Object.assign({
-    id, name, unit, kind: unit === 'Player' ? 'solo' : unit === 'Pair' ? 'pair' : 'team', members: {}, format: 'knockout', per: 4, tdir: 'low', times: {}, prizes: prizes || 1, awards: [], aw: {}, poolSize: 0, courts: 4, poolPattern: '', poolCourts: {},
+    id, name, unit, kind: unit === 'Player' ? 'solo' : unit === 'Pair' ? 'pair' : 'team', members: {}, day: 0, format: 'knockout', per: 4, tdir: 'low', times: {}, prizes: prizes || 1, awards: [], aw: {}, poolSize: 0, courts: 4, poolPattern: '', poolCourts: {},
     names: Array.from({ length: count }, (_, i) => unit + ' ' + (i + 1)),
     odd0: 'bye', oddN: 'll', pick: 'random', main: emptySt(), pools: {}, head: ''
   }, extra || {});
 
   return { emptySt, clone, hash, pickSeeded, pName, splitPools, build, cfg, buildPools, overall, podium, played, progress,
-    parseTime, timeRank, clearFrom, hasResults, resetAll, normNames, cleanSt, sanitizeGame, newGame, str, KINDS, unitOf, kindDefault, cleanMembers };
+    persons, normP, parseTime, timeRank, clearFrom, hasResults, resetAll, normNames, cleanSt, sanitizeGame, newGame, str, KINDS, unitOf, kindDefault, cleanMembers };
 });
