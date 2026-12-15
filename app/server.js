@@ -31,10 +31,30 @@ function load() {
 }
 let saveTimer = null;
 function save() {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  const tmp = DB_FILE + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(db));
-  fs.renameSync(tmp, DB_FILE);
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    const tmp = DB_FILE + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(db));
+    fs.renameSync(tmp, DB_FILE);
+  } catch (e) { console.error('local save failed', e.message); }
+  pushRemote();
+}
+/* Optional free cloud storage (Upstash Redis REST). Needed on hosts whose disk is wiped on restart (Render free). */
+const R_URL = process.env.UPSTASH_REDIS_REST_URL, R_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN, R_KEY = 'sportsday:db';
+async function remote(cmd) {
+  const r = await fetch(R_URL, { method: 'POST', headers: { Authorization: 'Bearer ' + R_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify(cmd) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.error) throw new Error(j.error || ('HTTP ' + r.status));
+  return j.result;
+}
+let rBusy = false, rDirty = false;
+async function pushRemote() {
+  if (!R_URL || !R_TOKEN) return;
+  if (rBusy) { rDirty = true; return; }
+  rBusy = true;
+  try { do { rDirty = false; await remote(['SET', R_KEY, JSON.stringify(db)]); } while (rDirty); }
+  catch (e) { console.error('remote save failed:', e.message); setTimeout(pushRemote, 5000); }
+  finally { rBusy = false; }
 }
 load();
 
@@ -174,13 +194,24 @@ const server = http.createServer(async (req, res) => {
     if (!e.code) console.error(e);
   }
 });
-server.listen(PORT, '0.0.0.0', () => {
+async function boot() {
+  if (R_URL && R_TOKEN) {
+    try {
+      const v = await remote(['GET', R_KEY]);
+      if (v) { db = JSON.parse(v); if (process.env.ADMIN_KEY) db.adminKey = process.env.ADMIN_KEY; console.log('Loaded data from cloud storage.'); }
+      else { console.log('Cloud storage is empty, starting fresh.'); await remote(['SET', R_KEY, JSON.stringify(db)]); }
+    } catch (e) { console.error('Cannot reach cloud storage, refusing to start so no data is overwritten:', e.message); process.exit(1); }
+  }
+  server.listen(PORT, '0.0.0.0', () => {
   const ips = Object.values(os.networkInterfaces()).flat().filter(i => i && i.family === 'IPv4' && !i.internal).map(i => i.address);
   const bases = ['http://localhost:' + PORT].concat(ips.map(ip => 'http://' + ip + ':' + PORT));
   console.log('\nSports Day is running.\n');
   console.log('Admin link  : ' + bases[0] + '/?k=' + db.adminKey + '   (admin code: ' + db.adminKey + ')');
   if (ips.length) console.log('Same Wi-Fi  : ' + bases[1] + '/?k=' + db.adminKey);
   console.log('Everyone else can open ' + (ips.length ? bases[1] : bases[0]) + ' (view only). Head links are in the Admin tab.\n');
-});
-process.on('SIGINT', () => { save(); process.exit(0); });
-process.on('SIGTERM', () => { save(); process.exit(0); });
+  });
+}
+boot();
+const bye = async () => { save(); for (let i = 0; i < 40 && rBusy; i++) await new Promise(r => setTimeout(r, 100)); process.exit(0); };
+process.on('SIGINT', bye);
+process.on('SIGTERM', bye);
