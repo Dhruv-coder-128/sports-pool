@@ -318,6 +318,7 @@
       kind: KINDS.includes(g.kind) ? g.kind : kindDefault(g),
       members: cleanMembers(g.members, names),
       day: int(g.day, 0, 2, 0),
+      roster: normNames(Array.isArray(g.roster) ? g.roster : [], 400),
       format: ['knockout', 'multi', 'time'].includes(g.format) ? g.format : 'knockout',
       per: int(g.per, 3, 6, 4),
       tdir: g.tdir === 'high' ? 'high' : 'low',
@@ -338,7 +339,7 @@
     };
   }
   const newGame = (id, name, unit, count, prizes, extra) => Object.assign({
-    id, name, unit, kind: unit === 'Player' ? 'solo' : unit === 'Pair' ? 'pair' : 'team', members: {}, day: 0, format: 'knockout', per: 4, tdir: 'low', times: {}, prizes: prizes || 1, awards: [], aw: {}, poolSize: 0, courts: 4, poolPattern: '', poolCourts: {},
+    id, name, unit, kind: unit === 'Player' ? 'solo' : unit === 'Pair' ? 'pair' : 'team', members: {}, day: 0, roster: [], format: 'knockout', per: 4, tdir: 'low', times: {}, prizes: prizes || 1, awards: [], aw: {}, poolSize: 0, courts: 4, poolPattern: '', poolCourts: {},
     names: Array.from({ length: count }, (_, i) => unit + ' ' + (i + 1)),
     odd0: 'bye', oddN: 'll', pick: 'random', main: emptySt(), pools: {}, head: ''
   }, extra || {});

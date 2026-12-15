@@ -151,6 +151,26 @@ async function api(req, res, url) {
     commit();
     return send(res, 200, { game: pubGame(g, true) });
   }
+  if (method === 'POST' && p === '/api/import') {
+    const list = Array.isArray(body.games) ? body.games.slice(0, 60) : [], made = [], skipped = [];
+    for (const it of list) {
+      if (!it || typeof it !== 'object') continue;
+      const name = M.str(it.name, 40) || 'Game';
+      const old = db.games.find(x => !x.deleted && x.name.toLowerCase() === name.toLowerCase());
+      if (old) { if (M.hasResults(old)) { skipped.push(name); continue; } old.deleted = Date.now(); }   // an untouched game with the same name is replaced
+      const kind = M.KINDS.includes(it.kind) ? it.kind : 'solo';
+      const names = M.normNames(Array.isArray(it.names) ? it.names : []);
+      if (names.length < 2) { skipped.push(name); continue; }
+      const id = 'g' + Date.now().toString(36) + rand(3);
+      const base = M.newGame(id, name, M.unitOf(kind), 2, 1, { names, kind });
+      const clean = M.sanitizeGame(Object.assign({}, base, { format: it.format, per: it.per, tdir: it.tdir, day: it.day, members: it.members, roster: it.roster, head: it.head }));
+      if (clean.error) { skipped.push(name); continue; }
+      const g = Object.assign(base, clean, { key: rand(12), v: 1, createdAt: Date.now(), updatedAt: Date.now(), deleted: null });
+      db.games.push(g); made.push(name);
+    }
+    if (made.length) { addEvent(me, null, 'created', made.length + ' games added'); commit(); }
+    return send(res, 200, { made, skipped });
+  }
   if (method === 'POST' && p === '/api/meta') {
     db.ev = M.str(body.ev, 60) || db.ev; commit();
     return send(res, 200, { ok: true });

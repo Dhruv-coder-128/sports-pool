@@ -1372,3 +1372,11 @@ dialog .grid2.two{grid-template-columns:1fr 1fr}
 .pfl{display:flex;flex-direction:column;gap:2px;margin-top:6px}
 .pf{display:flex;justify-content:space-between;gap:10px;text-align:left;border:0;background:transparent;padding:9px 6px;border-bottom:1px solid var(--line);min-height:44px}
 .pf span{color:var(--mute,#666);font-size:13px}
+
+.steps{margin:6px 0 0;padding-left:0;list-style:none;display:flex;flex-direction:column;gap:10px}
+.steps li{line-height:1.5}
+.mmore{margin-top:8px}
+.mmore summary{cursor:pointer;font-size:13px;color:var(--mute,#666);padding:6px 0;min-height:32px}
+.mmore[open]{display:flex;flex-direction:column;gap:8px}
+.mmore[open] summary{margin-bottom:2px}
+.ready{border-color:var(--accent)}

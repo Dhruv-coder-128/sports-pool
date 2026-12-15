@@ -150,6 +150,7 @@ function applyState(s) {
   if (!loaded) {
     loaded = true;
     if (S.me.role === 'head' && game(S.me.gid) && !new URLSearchParams(location.search).has('keep')) CUR = S.me.gid;
+    if (S.me.role !== 'viewer' && !LS.get('sd_help', 0)) { LS.set('sd_help', 1); setTimeout(helpDialog, 900); }
   }
   if (!(CUR === '__home' || (CUR === '__admin' && isAdmin()) || game(CUR))) CUR = '__home';
   safeRender();
@@ -468,6 +469,7 @@ function gameHtml(g) {
     '<div class="meta">' + stTxt + (g.head ? '<span>Head: ' + esc(g.head) + '</span>' : '') + (ed ? '' : '<span>View only</span>') + '</div></div>' +
     '<div class="pod">' + M.podium(g, O.B).map(([l, x], i) => '<div class="' + (i ? '' : 'g1') + '"><small><em>' + (i + 1) + '</em>' + esc(l) + '</small><b>' + (x ? esc(x) : '—') + '</b></div>').join('') + '</div></div>';
   const awardsH = g.awards.length ? '<div class="card"><h3>' + ic('trophy', 18) + 'Awards</h3><div class="aw" style="margin-top:0">' + g.awards.map((a, i) => '<div><label class="f" for="aw' + i + '">' + esc(a) + '</label>' + (ed ? '<input class="t" id="aw' + i + '" data-f="aw" data-a="' + esc(a) + '" value="' + esc(g.aw[a] || '') + '" placeholder="Enter name" maxlength="60">' : '<b>' + (g.aw[a] ? esc(g.aw[a]) : '—') + '</b>') + '</div>').join('') + '</div></div>' : '';
+  if (ed && !M.hasResults(g)) h += readyCard(g);
   if (g.format === 'time') { h += '<div class="toolbar"><span></span><button class="btn alt sm" data-act="pdf1">' + ic('file', 15) + 'PDF</button></div>' + (ed ? actionsHtml(g) : '') + timeHtml(g, O.T, ed) + awardsH; return h; }
   h += '<div class="toolbar"><div class="seg" role="group" aria-label="View"><button data-act="view" data-v="list" aria-pressed="' + (viewNow === 'list') + '">Matches</button><button data-act="view" data-v="tree" aria-pressed="' + (viewNow === 'tree') + '">Bracket</button></div><button class="btn alt sm" data-act="pdf1">' + ic('file', 15) + 'PDF</button></div>';
   if (ed) h += actionsHtml(g);
@@ -564,7 +566,7 @@ function matchCtl(g, rd, m, mi, r, c, ed, st) {
   if (live) o += '<span class="tg live">Playing now</span>';
   if (pp) o += '<span class="tg">Postponed</span>';
   busy.slice(0, 3).forEach(b => { o += '<span class="tg warn">' + esc(b.p) + ' is playing in ' + esc(b.g) + '</span>'; });
-  if (ed) o += '<button class="btn sm alt" data-act="call" ' + at + '>' + (live ? 'Stop' : 'Call to play') + '</button>' + (live ? '' : '<button class="btn sm alt" data-act="pp" ' + at + '>' + (pp ? 'Un-postpone' : 'Postpone') + '</button>');
+  if (ed) o += '<button class="btn sm alt" data-act="call" ' + at + '>' + (live ? 'Stop' : 'Call to play') + '</button>' + '';
   return o ? '<div class="mctl">' + o + '</div>' : '';
 }
 function actCall(c, r, mi) {
@@ -604,7 +606,7 @@ function listHtml(meta, B, c, ed) {
           const s = rd.slots[si], label = s.name || s.ph || 'TBD', cls = m.w != null ? (m.w === k ? ' w' : ' l') : (s.name ? '' : ' ph');
           return (k ? '<span class="vs">vs</span>' : '') + '<button class="side' + cls + '" ' + (ed && m.ready ? '' : 'disabled ') + 'data-act="win" data-c="' + c + '" data-r="' + r + '" data-m="' + mi + '" data-k="' + k + '"><span>' + esc(label) + ((meta.members && s.name && meta.members[s.name]) ? '<small class="mem">' + esc(meta.members[s.name]) + '</small>' : '') + '</span>' + (s.ll ? '<i>LL</i>' : '') + (m.w === k ? ic('check', 18) : '') + '</button>';
         }).join('') + '</div>' + matchCtl(G, rd, m, mi, r, c, ed, st0) +
-        (ed && m.ready ? '<input class="score" data-f="score" data-c="' + c + '" data-r="' + r + '" data-m="' + mi + '" placeholder="Score (optional), e.g. 21-15" maxlength="30" value="' + esc(sc || '') + '">' : (sc ? '<div class="scr">Score: ' + esc(sc) + '</div>' : '')) + '</div>';
+        (ed && m.ready ? '<details class="mmore"><summary>Score / postpone</summary><button class="btn sm alt" data-act="pp" data-c="' + c + '" data-r="' + r + '" data-m="' + mi + '">' + ((st0 && st0.pp && st0.pp[r + '-' + mi]) ? 'Un-postpone this match' : 'Postpone this match') + '</button><input class="score" data-f="score" data-c="' + c + '" data-r="' + r + '" data-m="' + mi + '" placeholder="Score (optional), e.g. 21-15" maxlength="30" value="' + esc(sc || '') + '"></details>' : (sc ? '<div class="scr">Score: ' + esc(sc) + '</div>' : '')) + '</div>';
     });
     o += '</div>';
   });
@@ -649,7 +651,7 @@ function homeHtml() {
 
 function adminHtml() {
   const base = location.origin;
-  let h = '<button class="btn gold" data-act="newgame" style="width:100%">+ New game</button><div class="card"><h3>Invite game heads</h3><p class="note">Every game has its own private link. Whoever opens it can update only that game, and everyone else gets a live notification. Share the view-only link with everybody else.</p>';
+  let h = '<div class="card"><h3>Start here</h3><ol class="steps"><li><b>1. Add the games.</b> Import the ready-made list, or use “New game”.<div class="row" style="margin-top:8px"><button class="btn" data-act="import">' + ic('upload', 16) + 'Import games from file</button><button class="btn alt" data-act="newgame">+ New game</button></div><input type="file" id="imp-file" accept=".json" hidden></li><li><b>2. Send each head their link</b> (below). Each head can change only their own game.</li><li><b>3. Share the view-only link</b> with everyone else.</li></ol></div><div class="card"><h3>Invite game heads</h3><p class="note">Every game has its own private link. Whoever opens it can update only that game, and everyone else gets a live notification. Share the view-only link with everybody else.</p>';
   h += '<div class="hrow"><b>View-only link (for everyone)</b><div class="linkbox"><input readonly value="' + esc(base + '/') + '"><button class="btn sm" data-act="copy" data-t="' + esc(base + '/') + '">' + ic('copy', 15) + 'Copy</button></div></div>';
   S.games.forEach(g => {
     const link = base + '/?k=' + g.key;
@@ -771,7 +773,7 @@ function setField(el) {
 
 /* ---------------- quick-action dialogs (no settings page, no scrolling) ---------------- */
 const abtn = (act, icon, label) => '<button class="abtn" data-act="' + act + '">' + ic(icon, 20) + '<span>' + label + '</span></button>';
-const actionsHtml = g => '<div class="actions">' + abtn('dPlayers', 'users', 'Players') + (g && g.format === 'time' ? '' : abtn('shuffle', 'shuffle', 'Shuffle')) + abtn('dFormat', 'grid', 'Format') + abtn('dMore', 'sliders', 'More') + '</div>';
+const actionsHtml = g => '<div class="actions">' + abtn('dPlayers', 'users', 'Players') + (g && g.format === 'time' ? '' : abtn('shuffle', 'shuffle', 'Shuffle')) + abtn('dFormat', 'grid', 'How it’s played') + abtn('dMore', 'sliders', 'Other') + '</div>';
 const selOpts = (cur, opts) => opts.map(([v, t]) => '<option value="' + v + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + esc(t) + '</option>').join('');
 
 function playersDialog() {
@@ -781,10 +783,17 @@ function playersDialog() {
   const count = () => { const n = parseEntries($('pl-text').value, kind).names.length; $('pl-count').textContent = n + ' ' + plural(g, n); };
   openDlg('<h3>Players</h3><p class="note">' + hint + '</p><textarea id="pl-text" style="min-height:230px">' + esc(entriesText(g)) + '</textarea><p class="note" id="pl-count"></p>' +
     '<div class="row"><button class="btn" data-d="save">Save list</button><button class="btn alt" data-d="upload">' + ic('upload', 16) + 'Upload Excel / CSV</button>' + (kind === 'pair' ? '<button class="btn alt" data-d="pair">' + ic('shuffle', 16) + 'Pair up randomly</button>' : '') + '<button class="btn alt" data-d="close">Cancel</button></div>' +
-    '<input type="file" id="pl-file" accept=".csv,.txt,.xlsx,.xls" hidden><p class="note">Saving a new list clears the results of this game.</p>', e => {
+    '<input type="file" id="pl-file" accept=".csv,.txt,.xlsx,.xls" hidden><p class="note">Saving a new list clears the results of this game.</p>' + ((g.roster && g.roster.length) ? '<details class="mmore" open><summary>' + g.roster.length + ' students signed up for this game</summary><p class="note">Students make their own teams: type “Team name: member, member”. Or let the app make random teams.</p><div class="row"><input class="t" id="pl-size" type="number" min="2" max="30" value="11" style="max-width:90px" aria-label="Team size"><button class="btn alt" data-d="rteams">Make random teams of this size</button></div><textarea readonly style="min-height:110px">' + esc(g.roster.join(', ')) + '</textarea></details>' : ''), e => {
     const b = e.target.closest('[data-d]'); if (!b) return;
     if (b.dataset.d === 'save') { if (saveEntries(parseEntries($('pl-text').value, kind))) $('dlg').close(); }
     if (b.dataset.d === 'upload') $('pl-file').click();
+    if (b.dataset.d === 'rteams') {
+      const sz = Math.max(2, Math.min(30, +$('pl-size').value || 11)), p = g.roster.slice();
+      for (let i = p.length - 1; i > 0; i--) { const r = Math.floor(Math.random() * (i + 1)); [p[i], p[r]] = [p[r], p[i]]; }
+      const nt = Math.max(2, Math.round(p.length / sz)), out = Array.from({ length: nt }, () => []);
+      p.forEach((x, i) => out[i % nt].push(x));
+      $('pl-text').value = out.map((l, i) => 'Team ' + (i + 1) + ': ' + l.join(', ')).join('\n'); count();
+    }
     if (b.dataset.d === 'pair') {
       const players = $('pl-text').value.split('\n').flatMap(l => l.split(/\s*&\s*/)).map(x => x.trim()).filter(Boolean);
       for (let i = players.length - 1; i > 0; i--) { const r = Math.floor(Math.random() * (i + 1)); [players[i], players[r]] = [players[r], players[i]]; }
@@ -930,6 +939,44 @@ async function adminCall(path, body, okMsg) {
   try { await api('POST', path, body || {}); if (okMsg) toast(okMsg); await refresh(); return true; }
   catch (e) { toast(e.message, { err: true }); return false; }
 }
+function helpDialog() {
+  const role = S.me.role;
+  const items = role === 'admin' ? [
+    ['Add games', 'Open the “Admin” tab. Tap “Import games from file”, or “New game”.'],
+    ['Invite heads', 'In “Admin”, copy each game’s link and send it on WhatsApp. That head can change only that game.'],
+    ['Everyone else', 'Share the plain link (view-only). They see live results and get alerts.'],
+    ['Change a game', 'Open the game’s tab. The buttons at the top (Players, Shuffle, How it’s played, Other) are for setup.'],
+  ] : role === 'head' ? [
+    ['Set up', 'On your game, use “Players” to add the names. Tap “Shuffle” to mix the draw.'],
+    ['Play', 'Tap “Call to play” when a match starts (others get an alert). When it ends, tap the winner’s name.'],
+    ['Mistake?', 'Tap the same winner again to undo.'],
+    ['Player not here?', 'Under a match, open “Score / postpone” and tap Postpone. Other matches can go first.'],
+  ] : [
+    ['Watch', 'Tap a game to see its matches. Everything updates by itself.'],
+    ['Find someone', 'On Overview, type a name in “Find a player” to see all their games.'],
+    ['Alerts', 'Tap the bell to see updates and switch sound or phone alerts on.'],
+  ];
+  openDlg('<h3>How to use this app</h3><ol class="steps">' + items.map(([t, d]) => '<li><b>' + esc(t) + '.</b> ' + esc(d) + '</li>').join('') + '</ol><div class="row" style="margin-top:12px"><button class="btn" data-d="close">Got it</button></div>', e => { if (e.target.closest('[data-d="close"]')) $('dlg').close(); });
+}
+async function importGames(file) {
+  try {
+    const j = JSON.parse(await file.text());
+    if (!j || !Array.isArray(j.games)) throw new Error('This is not a games file.');
+    const r = await api('POST', '/api/import', { games: j.games });
+    toast(r.made.length + ' games added' + (r.skipped.length ? ', ' + r.skipped.length + ' skipped (already there)' : '') + '.');
+    await refresh();
+  } catch (e) { toast(e.message || 'Could not import.', { err: true }); }
+}
+function readyCard(g) {
+  const kind = kindOf(g), n = g.names.length, f = g.format || 'knockout';
+  const how = f === 'time' ? (g.tdir === 'high' ? 'Everyone gets a score; the highest wins' : 'Everyone gets a time; the fastest wins') : f === 'multi' ? 'Groups of ' + (g.per || 4) + '; the winner of each group moves on' : (g.poolSize || g.poolPattern) ? 'Pools, then a finals' : 'Knockout (two play, one moves on)';
+  const roster = (g.roster && g.roster.length) ? ' <span class="note" style="margin:0">(' + g.roster.length + ' students signed up)</span>' : '';
+  return '<div class="card ready"><h3>Set up this game</h3><ol class="steps">' +
+    '<li><b>1. Who plays?</b> ' + n + ' ' + plural(g, n) + roster + ' <button class="btn sm" data-act="dPlayers">' + (kind === 'team' ? 'Make teams' : 'Edit list') + '</button></li>' +
+    '<li><b>2. How is it played?</b> ' + esc(how) + ' <button class="btn sm alt" data-act="dFormat">Change</button></li>' +
+    (f === 'time' ? '' : '<li><b>3. Mix the draw</b> (optional) <button class="btn sm alt" data-act="shuffle">Shuffle</button></li>') +
+    '<li><b>' + (f === 'time' ? '3' : '4') + '. Play.</b> ' + (f === 'time' ? 'Type each time below.' : 'Tap “Call to play”, then tap the winner of each match.') + '</li></ol></div>';
+}
 function newGameDialog() {
   openDlg('<h3>New game</h3><label class="f" for="ng-name">Game name</label><input class="t" id="ng-name" maxlength="40" placeholder="e.g. Table Tennis">' +
     '<div class="grid2"><div><label class="f" for="ng-kind">Game type</label><select class="t" id="ng-kind"><option value="solo">Solo (individual players)</option><option value="pair">Pairs (doubles)</option><option value="team" selected>Teams</option></select></div><div><label class="f" for="ng-unit">Entries are called</label><input class="t" id="ng-unit" value="Team" maxlength="20"></div><div><label class="f" for="ng-prz">Prizes</label><select class="t" id="ng-prz"><option value="1">1 · Winner</option><option value="2">2 · Winner + Runner-up</option><option value="3">3 · Gold, Silver, Bronze</option></select></div></div>' +
@@ -987,6 +1034,8 @@ document.addEventListener('click', async e => {
   if (a === 'zoom') { Z = Math.max(.5, Math.min(1.6, Math.round((Z + (+d.d) * .1) * 10) / 10)); LS.set('sd_zoom', Z); renderAll(); return; }
   if (a === 'win') return actWin(d.c, +d.r, +d.m, +d.k);
   if (a === 'bz') return actBronze(+d.i);
+  if (a === 'help') return helpDialog();
+  if (a === 'import') { const f = $('imp-file'); if (f) f.click(); return; }
   if (a === 'call') return actCall(d.c, +d.r, +d.m);
   if (a === 'pp') return actPostpone(d.c, +d.r, +d.m);
   if (a === 'dayf') { DAYV = d.v; renderAll(); return; }
@@ -1010,6 +1059,7 @@ document.addEventListener('keydown', e => {
   const h = e.target.closest && e.target.closest('.tree .hit');
   if (h && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); h.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
 });
+document.addEventListener('change', e => { if (e.target && e.target.id === 'imp-file' && e.target.files[0]) { importGames(e.target.files[0]); e.target.value = ''; } });
 document.addEventListener('input', e => { if (e.target && e.target.id === 'pq') $('pres').innerHTML = findPlayer(e.target.value); });
 document.addEventListener('change', e => {
   const t = e.target;
