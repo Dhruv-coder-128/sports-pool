@@ -1,495 +1,1009 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sports Day brackets</title>
-<meta name="claude:search" content="Printable knockout bracket tree for a sports day, one tab per game such as box cricket, tug of war, badminton, pickleball, carrom, Free Fire and chess. Upload an Excel or CSV list of teams or players, run a lottery draw, tap names to move winners forward, and download each bracket or all of them as a PDF to print. Looks like a classic tournament bracket chart with boxes joined by lines, under a grass-green header.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Barlow:wght@400;600;700&display=swap">
-<style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1512);--ink:light-dark(#13201a,#e9f1ec);--mute:light-dark(#5b6a62,#98a99f);--line:light-dark(#2a3830,#7a8c82);--box:light-dark(#ffffff,#16211b);--soft:light-dark(#f1f5f2,#18241e);--field:light-dark(#0e6b3a,#0b4a29);--gold:light-dark(#f5b700,#f2c12e);--win:light-dark(#fff1bf,#3b3110);--faint:light-dark(#b9c2bd,#4a5750)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
-button,input,select,textarea{font:inherit;color:inherit}
-:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-.wrap{max-width:1240px;margin:0 auto;padding-left:max(16px,4vw);padding-right:max(16px,4vw)}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
-</head>
-<body>
-<style>
-header{background:var(--field);color:#fff;padding-top:24px}
-#ev{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:800;font-size:clamp(34px,5vw,52px);line-height:1.05;background:transparent;border:0;border-bottom:2px dashed rgba(255,255,255,.35);color:#fff;width:100%;max-width:720px;padding:0 0 4px}
-.hrow{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin:10px 0 16px}
-.hrow p{margin:0;color:#d9eee2}
-#tabs{display:flex;gap:6px;overflow-x:auto}
-#tabs button{flex:none;border:0;background:rgba(255,255,255,.12);color:#fff;padding:10px 16px;min-height:44px;border-radius:10px 10px 0 0;cursor:pointer;font-weight:600}
-#tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
-#tabs .add{background:transparent;border:1.5px dashed rgba(255,255,255,.6);border-radius:10px;margin-bottom:6px}
-.btn{border:0;border-radius:10px;padding:10px 16px;min-height:44px;cursor:pointer;font-weight:700;background:var(--field);color:#fff}
-.btn.alt{background:var(--box);color:var(--ink);border:1.5px solid var(--line)}
-.btn.gold{background:var(--gold);color:#1b1500}
-.dl[hidden]{display:none}
-</style>
-<header>
-  <div class="wrap">
-    <input id="ev" value="Sports Day 2026" aria-label="Event name">
-    <div class="hrow">
-      <p>Tap a name to move the winner to the next round. Tap again to undo.</p>
-      <button class="btn gold dl" id="pdfall" hidden>PDF of all games</button>
-    </div>
-    <nav id="tabs" aria-label="Games"></nav>
-  </div>
-</header>
-
-<style>
-main.wrap{padding-top:24px;padding-bottom:56px}
-.top{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:flex-end;justify-content:space-between}
-#gname{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:800;font-size:clamp(32px,4.4vw,46px);line-height:1.05;border:0;border-bottom:2px dashed var(--soft);background:transparent;width:100%;max-width:520px;padding:0}
-.sub{color:var(--mute);margin-top:4px}
-.pod{display:flex;flex-wrap:wrap;gap:10px}
-.pod div{background:var(--soft);border-radius:12px;padding:8px 14px;min-width:130px}
-.pod small{display:block;color:var(--mute);font-size:13px}
-.pod b{font-size:18px}
-.pod .g1{background:var(--win)}
-.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:18px 0 6px}
-.tools select{min-height:44px;border:1.5px solid var(--line);border-radius:10px;background:var(--box);padding:8px 10px;font-size:16px}
-.tools label{font-weight:600;color:var(--mute);font-size:14px}
-#file{display:none}
-.board{overflow-x:auto;border-top:1px solid var(--soft);margin-top:10px;padding:14px 0}
-.tree{display:block}
-.tree text{font-family:Barlow,Arial,sans-serif}
-.tree .hit{cursor:pointer}
-.tree .hit:hover rect{stroke:var(--gold)}
-.pcard{background:var(--soft);border-radius:14px;padding:12px 14px;margin-top:14px}
-.pcard.finals{border:2px solid var(--gold);background:var(--box)}
-.phead{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;margin-bottom:8px}
-.phead h3{font-size:22px}
-.pbadge{display:inline-block;background:var(--field);color:#fff;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;vertical-align:middle;margin-left:6px}
-.pbadge.alt{background:var(--box);color:var(--ink);border:1px solid var(--line)}
-.pcourt{border:0;background:var(--field);color:#fff;font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px;vertical-align:middle;margin-left:6px;cursor:pointer}
-.pconf{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;background:var(--soft);border-radius:12px;padding:10px 14px;margin:8px 0 4px}
-.pconf[hidden]{display:none}
-.pconf label{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--mute)}
-.pconf input{min-height:38px;border:1.5px solid var(--line);border-radius:8px;background:var(--box);color:var(--ink);padding:4px 8px;font-size:15px}
-.pconf input[type=number]{width:72px}
-.pconf input[type=text]{width:min(240px,100%)}
-.pwin{font-size:14px;color:var(--mute)}
-.pwin b{color:var(--ink)}
-.pcard .board{border-top:1px solid var(--faint);margin-top:6px;padding:10px 0 2px}
-.tools [hidden]{display:none}
-.aw{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin-top:10px}
-label.f{display:block;font-size:14px;font-weight:600;color:var(--mute);margin-bottom:4px}
-input.t,textarea{width:100%;font-size:16px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--box);min-height:44px}
-textarea{min-height:200px;resize:vertical;line-height:1.4}
-details{background:var(--soft);border-radius:14px;padding:14px 16px;margin-top:18px}
-summary{cursor:pointer;font-weight:700;min-height:28px}
-.note{font-size:14px;color:var(--mute);margin:8px 0 0}
-dialog{border:0;border-radius:14px;padding:18px;background:var(--box);color:var(--ink);max-width:min(92vw,380px)}
-dialog::backdrop{background:rgba(0,0,0,.45)}
-dialog .list{display:flex;flex-direction:column;gap:6px;margin:12px 0;max-height:50vh;overflow:auto}
-dialog .list button{min-height:44px;text-align:left;border:1.5px solid var(--line);border-radius:10px;background:var(--box);padding:8px 12px;cursor:pointer}
-#msg{min-height:22px;color:var(--mute);font-size:14px}
-.zoom{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}
-.zoom .btn{width:48px;padding:0;font-size:22px}
-.board{-webkit-overflow-scrolling:touch}
-@media(max-width:600px){
- header{padding-top:16px}
- #ev{font-size:30px}
- #gname{font-size:30px}
- .tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}
- .tools .btn{width:100%;padding:10px 8px;font-size:15px}
- .tools label{display:none}
- .tools select{grid-column:1/-1;width:100%}
- .tools #pdf1{grid-column:1/-1}
- .pod{width:100%}
- .pod div{flex:1 1 0;min-width:0;padding:8px 10px}
- .pod b{font-size:16px;overflow-wrap:anywhere}
- .hrow{margin:8px 0 12px}
- .hrow p{font-size:14px}
- #pdfall{width:100%}
-}
-</style>
-<main class="wrap">
-  <div class="top">
-    <div style="flex:1 1 300px"><input id="gname" aria-label="Game name"><div class="sub" id="gsub"></div></div>
-    <div class="pod" id="pod"></div>
-  </div>
-  <div class="tools">
-    <button class="btn" id="up">Excel / CSV upload</button><input type="file" id="file" accept=".csv,.txt,.xlsx,.xls">
-    <button class="btn alt" id="shuf">Lottery (shuffle)</button>
-    <label for="prz">Winners</label>
-    <select id="prz"><option value="1">1 · Winner</option><option value="2">2 · Winner + Runner-up</option><option value="3">3 · Gold, Silver, Bronze</option></select>
-    <label for="poolsz">Format</label>
-    <select id="poolsz"><option value="0">Straight bracket</option><option value="4">Pools of 4</option><option value="8">Pools of 8</option><option value="16">Pools of 16</option><option value="custom">Custom…</option></select>
-    <button class="btn alt" id="reset">Results reset</button>
-    <button class="btn gold dl" id="pdf1" hidden>PDF of this game</button>
-  </div>
-  <div class="pconf" id="pconf" hidden>
-    <label>Pool size <input type="number" id="cpoolsz" min="2" max="128" value="8"></label>
-    <label>Courts <input type="number" id="courts" min="1" max="32" value="4"></label>
-    <label>Custom sizes <input type="text" id="cpat" placeholder="Auto (e.g. 10,10,11,11)"></label>
-  </div>
-  <div id="msg" aria-live="polite"></div>
-  <div class="zoom"><button class="btn alt" id="zout" aria-label="Zoom out">−</button><button class="btn alt" id="zin" aria-label="Zoom in">+</button></div>
-  <div id="board"></div>
-  <div id="awards"></div>
-  <details>
-    <summary>Edit names (one per line)</summary>
-    <textarea id="names" aria-label="Names"></textarea>
-    <p class="note">Put the names in the first column of your Excel or CSV file. When you upload it, every name is placed in this list and in the bracket. To remove this game: <button class="btn alt" id="del" style="min-height:36px;padding:4px 12px">Delete this game</button></p>
-  </details>
-</main>
-<dialog id="dlg"><h3>Choose the lucky loser</h3><p class="note">This round has an odd number of winners, so the best losing team from the last round gets a second chance. To change this pick later, tap the small LL ▾ button on the box.</p><div class="list" id="dlist"></div><button class="btn alt" id="dclose">Close</button></dialog>
-
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script>
-{
-const KEY='sportsday-v2';
-const DEF=[
- ['cricket','Box Cricket',10,'Team',2,['Best Batsman','Best Bowler','Man of the Series']],
- ['tug','Tug of War',7,'Team',1],['badminton','Badminton',42,'Player',3,null,8,4],['pickleball','Pickleball',26,'Player',3],
- ['shadow','Shadow Fight',11,'Player',1],['carrom','Carrom',20,'Team',1],['ff','Free Fire',17,'Team',2],['chess','Chess',12,'Player',1]
-].map(([id,name,n,unit,prizes,awards,poolSize,courts])=>({id,name,unit,prizes,awards:awards||[],poolSize:poolSize||0,courts:courts||4,poolPattern:'',poolCourts:{},names:Array.from({length:n},(_,i)=>unit+' '+(i+1)),res:{},ll:{},poolRes:{},poolLl:{},aw:{}}));
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let S=null;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-if(!S||!Array.isArray(S.games)||!S.games.length)S={ev:'Sports Day 2026',cur:'cricket',games:DEF};
-S.games.forEach(g=>{
-  if(!g.poolRes)g.poolRes={};if(!g.poolLl)g.poolLl={};if(!g.poolCourts)g.poolCourts={};
-  if(g.poolPattern==null)g.poolPattern='';
-  if(g.id==='badminton'&&g.poolSize==null){g.poolSize=8;g.courts=4;g.res={};g.ll={}}
-  if(g.poolSize==null)g.poolSize=0;if(g.courts==null)g.courts=4;
-});
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
-const cur=()=>S.games.find(g=>g.id===S.cur)||S.games[0];
-const $=id=>document.getElementById(id);
-let Z=+S.zoom||(innerWidth<600?.8:1);
-
-const pName=i=>'Pool '+(i<26?String.fromCharCode(65+i):(i+1));
-function splitPools(names,size,pattern){
-  if(pattern&&String(pattern).trim()){
-    const nums=String(pattern).split(/[\s,;+]+/).map(x=>parseInt(x,10)).filter(n=>n>=2);
-    if(nums.length){
-      const pools=[];let i=0;
-      for(const n of nums){if(i>=names.length)break;pools.push(names.slice(i,i+n));i+=n}
-      if(i<names.length){const rem=names.slice(i);if(rem.length===1&&pools.length)pools[pools.length-1]=pools[pools.length-1].concat(rem);else pools.push(rem)}
-      return pools;
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sports Day brackets</title>
+  <meta name="claude:search"
+    content="Printable knockout bracket tree for a sports day, one tab per game such as box cricket, tug of war, badminton, pickleball, carrom, Free Fire and chess. Upload an Excel or CSV list of teams or players, run a lottery draw, tap names to move winners forward, and download each bracket or all of them as a PDF to print. Looks like a classic tournament bracket chart with boxes joined by lines, under a grass-green header.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Barlow:wght@400;600;700&display=swap">
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: light-dark(#ffffff, #0d1512);
+      --ink: light-dark(#13201a, #e9f1ec);
+      --mute: light-dark(#5b6a62, #98a99f);
+      --line: light-dark(#2a3830, #7a8c82);
+      --box: light-dark(#ffffff, #16211b);
+      --soft: light-dark(#f1f5f2, #18241e);
+      --field: light-dark(#0e6b3a, #0b4a29);
+      --gold: light-dark(#f5b700, #f2c12e);
+      --win: light-dark(#fff1bf, #3b3110);
+      --faint: light-dark(#b9c2bd, #4a5750)
     }
-  }
-  if(!size||names.length<=size)return[names];
-  const pools=[],minTail=Math.max(2,Math.floor(size/2));let i=0;
-  while(i<names.length){
-    const rem=names.length-i;
-    if(rem>size&&rem<size+minTail){const h=Math.ceil(rem/2);pools.push(names.slice(i,i+h),names.slice(i+h));break}
-    pools.push(names.slice(i,i+size));i+=size;
-  }
-  return pools;
-}
-function buildPools(g){
-  const list=splitPools(g.names,g.poolSize,g.poolPattern);
-  if(list.length<=1)return null;
-  const courts=Math.max(1,g.courts||4),counts={};
-  const pools=list.map((names,i)=>{
-    const sub={id:g.id+'-p'+i,name:pName(i),unit:g.unit,prizes:1,awards:[],names,res:g.poolRes[i]||{},ll:g.poolLl[i]||{},aw:{}};
-    const B=build(sub),raw=+(g.poolCourts?.[i]||0),court=(raw>=1&&raw<=courts)?raw:((i%courts)+1);
-    counts[court]=(counts[court]||0)+1;
-    return{i,title:pName(i),court,wave:counts[court],sub,B};
-  });
-  const waveCount=Math.max(...Object.values(counts));
-  pools.forEach(p=>p.waveCount=waveCount);
-  const fSub={id:g.id+'-f',name:g.name+' — Finals',unit:g.unit,prizes:g.prizes,awards:g.awards,
-    names:pools.map(p=>({name:p.B.champ,ph:p.title+' winner'})),res:g.res,ll:g.ll,aw:g.aw};
-  const fB=build(fSub);
-  return{pools,fSub,fB,poolMatches:pools.reduce((a,p)=>a+p.B.matches,0)};
-}
 
-/* ---- bracket model: everyone plays round 1; odd count -> one 3-team match; odd winners -> lucky loser ---- */
-function build(g){
-  let slots=g.names.map(n=>typeof n==='string'?{name:n}:{name:n?.name||null,ph:n?.ph||''}),r=0,no=1;const R=[];
-  while(slots.length>1){
-    const L=slots.length,grs=[];
-    if(L%2){for(let i=0;i<L-3;i+=2)grs.push([i,i+1]);grs.push([L-3,L-2,L-1])}
-    else for(let i=0;i<L;i+=2)grs.push([i,i+1]);
-    const mt=grs.map((gr,m)=>{const ready=gr.every(x=>slots[x].name);let w=g.res[r+'-'+m];if(!(ready&&w!=null&&w<gr.length))w=null;const o={gr,w,no,ready};no+=gr.length-1;return o});
-    const next=mt.map(x=>x.w!=null?{name:slots[x.gr[x.w]].name}:{name:null,ph:'Winner M'+x.no+(x.gr.length===3?'–'+(x.no+1):'')});
-    const losers=[];mt.forEach(x=>{if(x.w!=null)x.gr.forEach((s,k)=>{if(k!==x.w)losers.push(slots[s].name)})});
-    if(next.length>1&&next.length%2){const ch=g.ll[r+1];next.push({name:ch&&losers.includes(ch)?ch:null,ph:'Lucky loser',ll:true})}
-    R.push({slots,mt,losers});slots=next;r++;
-  }
-  R.push({slots,mt:[],losers:[]});
-  const F=R.length-2,out={R,matches:no-1,champ:R.at(-1).slots[0]?.name||null,ru:null,third:null,semi:null};
-  if(F>=0&&R[F].slots.length===2){const m=R[F].mt[0];if(m.w!=null)out.ru=R[F].slots[m.gr[1-m.w]].name}
-  const Sf=F-1;
-  if(g.prizes===3&&Sf>=0&&R[Sf].mt.length===2&&R[Sf].mt.every(m=>m.gr.length===2)){
-    const lo=R[Sf].mt.map(m=>m.w!=null?R[Sf].slots[m.gr[1-m.w]].name:null);
-    const b=g.res.bronze;out.semi={lo,no:no,w:(b!=null&&lo[0]&&lo[1])?b:null};
-    if(out.semi.w!=null)out.third=lo[out.semi.w];out.matches++;
-  }
-  return out;
-}
-const rname=(c,r)=>c===1?'Winner':c===2?'Final':c===4?'Semi final':c===8?'Quarter final':'Round '+(r+1);
-const cut=(s,n)=>s.length>n?s.slice(0,n-1)+'…':s;
-
-/* ---- layout (shared by screen SVG and vector PDF) ---- */
-const PAL={line:'#2a3830',box:'#ffffff',ink:'#13201a',mute:'#5b6a62',win:'#fff1bf',gold:'#f5b700',faint:'#b9c2bd',champ:'#1b1500',green:'#0e6b3a',white:'#ffffff'};
-const VAR={line:'var(--line)',box:'var(--box)',ink:'var(--ink)',mute:'var(--mute)',win:'var(--win)',gold:'var(--gold)',faint:'var(--faint)',champ:'#1b1500',green:'var(--field)',white:'var(--box)'};
-function layout(g,B,exp){
-  const U=44,W=176,G=40,BH=34,R=B.R;
-  const pod=podium(g,B);
-  const HEAD=exp==='sub'?58:(exp?118:0),TOP=HEAD+28;
-  const pos={};let leaf=0;
-  const lay=(r,i)=>{let y;const s=R[r].slots[i];
-    if(r===0||s.ll)y=leaf++*U;else{const gr=R[r-1].mt[i].gr;y=gr.reduce((a,x)=>a+lay(r-1,x),0)/gr.length}
-    pos[r+'-'+i]=y;return y};
-  lay(R.length-1,0);
-  const cols=R.length,w=Math.max(cols*(W+G)-G+2,exp?760:0),h0=TOP+leaf*U;
-  const it=[],seg=[];
-  const T=(x,y,str,o={})=>it.push({t:'text',x,y,str,size:o.size||13,color:o.color||'mute',bold:o.bold!==false,anchor:o.anchor||'start'});
-  if(exp){
-    const sub=g._sub||`${g.names.length} ${g.unit==='Team'?'teams':'players'} · ${B.matches} matches`;
-    const py=exp==='sub'?4:58;
-    if(exp==='sub'){T(0,22,g.name,{size:20,color:'green'});T(0,44,sub,{size:13,bold:false})}
-    else{T(0,34,S.ev,{size:30,color:'ink'});T(0,70,g.name,{size:24,color:'green'});T(0,96,sub,{size:14,bold:false})}
-    let px=w;pod.slice().reverse().forEach(([l,v])=>{const bw=170;px-=bw+(px<w?10:0);
-      it.push({t:'box',x:px,y:py,w:bw,h:46,fill:l==='Winner'||l==='Gold'?'win':'white',stroke:l==='Winner'||l==='Gold'?'gold':'line',txt:'',tc:'ink'});
-      T(px+10,py+16,l,{size:11});if(v)T(px+10,py+38,cut(v,20),{size:15,color:'ink'})});
-  }
-  R.forEach((rd,r)=>T(r*(W+G),HEAD+14,rname(rd.slots.length,r)));
-  R.forEach((rd,r)=>rd.slots.forEach((s,i)=>{
-    const x=r*(W+G),y=pos[r+'-'+i]+TOP;
-    if(r>0&&!s.ll){const m=R[r-1].mt[i],ys=m.gr.map(k=>pos[(r-1)+'-'+k]+TOP+BH/2),mx=x-G/2;
-      ys.forEach(yy=>seg.push([x-G,yy,mx,yy]));seg.push([mx,Math.min(...ys),mx,Math.max(...ys)],[mx,y+BH/2,x,y+BH/2]);
-      T(x-G+3,Math.min(...ys)-5,'M'+m.no+(m.gr.length===3?'–'+(m.no+1):''),{size:11})}
-    const last=r===R.length-1,mi=last?-1:rd.mt.findIndex(m=>m.gr.includes(i)),m=mi>=0?rd.mt[mi]:null,k=m?m.gr.indexOf(i):-1;
-    const b={t:'box',x:x+1,y,w:W,h:BH,fill:'box',stroke:'line',tc:'ink',fw:600,txt:s.name||'',italic:false,dash:false};
-    if(!s.name){if(exp){b.txt=''}else{b.txt=s.ph||'';b.tc='mute';b.dash=true;b.fw=400;b.italic=true}}
-    if(m&&m.w!=null){if(m.w===k){b.fill='win';b.stroke='gold';b.fw=700}else{b.tc='faint';b.stroke='faint';b.strike=true}}
-    if(last){b.stroke='gold';if(s.name){b.fill='gold';b.tc='champ';b.fw=800}}
-    if(s.ll)b.tag='Lucky loser';
-    if(!exp){if(m&&m.ready&&s.name){b.hit={r,m:mi,k};if(s.ll)b.llEdit=r}else if(s.ll)b.hit={ll:r}}
-    it.push(b);
-  }));
-  let h=h0;
-  if(B.semi){const y0=h0+24;T(0,y0,'3rd place match · M'+B.semi.no,{size:14,color:'ink'});
-    B.semi.lo.forEach((nm,i)=>{const y=y0+12+i*(BH+10),won=B.semi.w===i,lost=B.semi.w!=null&&!won;
-      const b={t:'box',x:1,y,w:W,h:BH,fill:won?'win':'box',stroke:won?'gold':lost?'faint':'line',tc:nm?(lost?'faint':'ink'):'mute',fw:won?700:600,txt:nm||(exp?'':'Semi final loser'),italic:!nm,dash:!nm&&!exp,strike:lost};
-      if(!exp&&B.semi.lo[0]&&B.semi.lo[1])b.hit={bz:i};it.push(b)});
-    h=y0+12+2*(BH+10)}
-  if(exp&&g.awards.length){h+=30;T(0,h,g.awards.map(a=>a+': '+(g.aw[a]||'________________')).join('      '),{size:14,color:'ink',bold:false})}
-  return {w,h:h+12,it,seg};
-}
-function toSvg(L,pIdx){
-  const C=VAR,pa=pIdx!=null?` data-p="${pIdx}"`:'';let o='';
-  for(const b of L.it){
-    if(b.t==='text'){o+=`<text x="${b.x}" y="${b.y}" font-size="${b.size}" font-weight="${b.bold?700:400}" fill="${C[b.color]}" text-anchor="${b.anchor}">${esc(b.str)}</text>`;continue}
-    const h=b.hit,attrs=h?` class="hit" tabindex="0" role="button" aria-label="${esc(b.txt||b.tag||'')}"${pa} ${h.ll!=null?`data-ll="${h.ll}"`:h.bz!=null?`data-bz="${h.bz}"`:`data-r="${h.r}" data-m="${h.m}" data-k="${h.k}"`}`:'';
-    o+=`<g${attrs}><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="7" fill="${C[b.fill]}" stroke="${C[b.stroke]}" stroke-width="1.5"${b.dash?' stroke-dasharray="4 3"':''}/>`;
-    if(b.txt)o+=`<text x="${b.x+11}" y="${b.y+22}" font-size="14" font-weight="${b.fw}" fill="${C[b.tc]}"${b.italic?' font-style="italic"':''}${b.strike?' text-decoration="line-through"':''}>${esc(cut(b.txt,b.tag?15:22))}</text>`;
-    if(b.tag&&b.llEdit==null)o+=`<text x="${b.x+b.w-8}" y="${b.y+21}" font-size="10" font-weight="700" fill="${C.mute}" text-anchor="end">${b.txt?'LL':''}</text>`;
-    o+='</g>';
-    if(b.llEdit!=null)o+=`<g class="hit" tabindex="0" role="button" aria-label="Change lucky loser"${pa} data-ll="${b.llEdit}"><rect x="${b.x+b.w-46}" y="${b.y+6}" width="40" height="22" rx="5" fill="${C.faint}" fill-opacity=".35" stroke="${C.line}" stroke-width="1"/><text x="${b.x+b.w-26}" y="${b.y+21}" font-size="10" font-weight="700" fill="${C.ink}" text-anchor="middle">LL ▾</text></g>`;
-  }
-  const p=L.seg.map(s=>`M${s[0]} ${s[1]}L${s[2]} ${s[3]}`).join('');
-  return `<svg class="tree" role="img" aria-label="Bracket" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${L.w} ${L.h}" width="${L.w*Z}" height="${L.h*Z}"><path d="${p}" fill="none" stroke="${C.line}" stroke-width="1.5"/>${o}</svg>`;
-}
-function toPdf(doc,L,ox,oy,s){
-  const C=PAL,pt=px=>px*s*72/25.4,X=v=>ox+v*s,Y=v=>oy+v*s;
-  doc.setLineWidth(1.2*s);doc.setDrawColor(C.line);doc.setLineDashPattern([],0);
-  for(const g of L.seg)doc.line(X(g[0]),Y(g[1]),X(g[2]),Y(g[3]));
-  for(const b of L.it){
-    if(b.t==='text'){doc.setFont('helvetica',b.bold?'bold':'normal');doc.setFontSize(pt(b.size));doc.setTextColor(C[b.color]);doc.text(String(b.str),X(b.x),Y(b.y),{align:b.anchor==='end'?'right':'left'});continue}
-    doc.setFillColor(C[b.fill]);doc.setDrawColor(C[b.stroke]);doc.setLineWidth(1.4*s);
-    doc.roundedRect(X(b.x),Y(b.y),b.w*s,b.h*s,6*s,6*s,'FD');
-    if(b.txt){doc.setFont('helvetica',b.fw>=700?'bold':'normal');doc.setFontSize(pt(14));doc.setTextColor(C[b.tc]);const t=cut(b.txt,b.tag?17:22);doc.text(t,X(b.x+11),Y(b.y+22));
-      if(b.strike){const tw=doc.getTextWidth(t);doc.setDrawColor(C.faint);doc.setLineWidth(1*s);doc.line(X(b.x+11),Y(b.y+17),X(b.x+11)+tw,Y(b.y+17))}}
-    if(b.tag){doc.setFont('helvetica','bold');doc.setFontSize(pt(9));doc.setTextColor(C.mute);doc.text(b.txt?'LL':'Lucky loser',X(b.x+b.w-7),Y(b.y+(b.txt?21:13)),{align:'right'})}
-  }
-}
-function podium(g,B){const L=g.prizes===3?['Gold','Silver','Bronze']:['Winner','Runner-up'];
-  const v=[B.champ,B.ru,B.third];return v.slice(0,g.prizes).map((x,i)=>[g.prizes===1?'Winner':L[i],x])}
-/* ---- render ---- */
-function render(){
-  const g=cur();
-  $('tabs').innerHTML=S.games.map(x=>`<button role="tab" data-id="${esc(x.id)}" aria-selected="${x.id===g.id}">${esc(x.name)}</button>`).join('')+'<button class="add" id="addg">+ New game</button>';
-  $('ev').value=S.ev;$('gname').value=g.name;$('prz').value=g.prizes;
-  $('poolsz').value=g.poolPattern?'custom':([0,4,8,16].includes(g.poolSize||0)?(g.poolSize||0):'custom');
-  $('cpoolsz').value=g.poolSize||8;$('courts').value=g.courts||4;$('cpat').value=g.poolPattern||'';
-  $('names').value=g.names.join('\n');
-  draw();
-}
-function draw(){
-  const g=cur(),P=buildPools(g),unit=g.unit==='Team'?'teams':'players',courts=Math.max(1,g.courts||4);
-  $('pconf').hidden=!(g.poolSize||g.poolPattern);
-  if(P){
-    const sizes=P.pools.map(p=>p.sub.names.length).join('-');
-    const cOpts=c=>Array.from({length:courts},(_,i)=>`<option value="${i+1}"${i+1===c?' selected':''}>Court ${i+1}</option>`).join('');
-    $('gsub').innerHTML=`${g.names.length} ${unit} · ${P.pools.length} pools (${sizes}) across ${courts} court${courts>1?'s':''} · ${P.poolMatches+P.fB.matches} matches · <a href="#finals-card" style="color:inherit;font-weight:700">Jump to Finals ↓</a>`;
-    $('pod').innerHTML=podium(P.fSub,P.fB).map(([l,x],i)=>`<div class="${i?'':'g1'}"><small>${l}</small><b>${x?esc(x):'—'}</b></div>`).join('');
-    $('board').innerHTML=P.pools.map(p=>`<section class="pcard"><div class="phead"><div><h3>${esc(p.title)} <select class="pcourt" data-p="${p.i}" aria-label="Court for ${esc(p.title)}">${cOpts(p.court)}</select>${p.waveCount>1?`<span class="pbadge alt">Wave ${p.wave}</span>`:''}</h3><small style="color:var(--mute)">${p.sub.names.length} ${unit} · ${p.B.matches} matches</small></div><div class="pwin">Winner: <b>${p.B.champ?esc(p.B.champ):'—'}</b></div></div><div class="board">${toSvg(layout(p.sub,p.B,false),p.i)}</div></section>`).join('')
-      +`<section class="pcard finals" id="finals-card"><div class="phead"><div><h3>Championship Finals</h3><small style="color:var(--mute)">${P.pools.length} pool winners · ${P.fB.matches} matches</small></div><div class="pwin">Champion: <b>${P.fB.champ?esc(P.fB.champ):'—'}</b></div></div><div class="board">${toSvg(layout(P.fSub,P.fB,false))}</div></section>`;
-  }else{
-    const B=build(g);
-    $('board').innerHTML=`<div class="board">${toSvg(layout(g,B,false))}</div>`;
-    $('gsub').textContent=`${g.names.length} ${unit} · no byes, everyone plays round 1 · ${B.matches} matches`;
-    $('pod').innerHTML=podium(g,B).map(([l,x],i)=>`<div class="${i?'':'g1'}"><small>${l}</small><b>${x?esc(x):'—'}</b></div>`).join('');
-  }
-  $('awards').innerHTML=g.awards.length?`<div class="aw">${g.awards.map((a,i)=>`<div><label class="f" for="aw${i}">${esc(a)}</label><input class="t" id="aw${i}" data-aw="${esc(a)}" value="${esc(g.aw[a]||'')}" placeholder="Enter name"></div>`).join('')}</div>`:'';
-  $('del').style.display=DEF.find(d=>d.id===g.id)?'none':'';
-}
-const clearFrom=(res,ll,r)=>{for(const k of Object.keys(res))if(k==='bronze'||+k.split('-')[0]>r)delete res[k];for(const k of Object.keys(ll))if(+k>r)delete ll[k]};
-const msg=t=>{$('msg').textContent=t};
-
-document.addEventListener('click',async e=>{
-  const g=cur(),t=e.target;
-  const tab=t.closest('#tabs button');
-  if(tab){if(tab.id==='addg'){const id='g'+Date.now();S.games.push({id,name:'New game',unit:'Team',prizes:1,awards:[],poolSize:0,courts:4,poolPattern:'',poolCourts:{},names:Array.from({length:8},(_,i)=>'Team '+(i+1)),res:{},ll:{},poolRes:{},poolLl:{},aw:{}});S.cur=id}else S.cur=tab.dataset.id;save();render();msg('');return}
-  const h=t.closest('.tree .hit');if(h)return hitAct(h);
-  const id=t.closest('button')?.id;
-  if(id==='up')$('file').click();
-  if(id==='shuf'){const a=g.names;for(let i=a.length-1;i>0;i--){const r=Math.floor(Math.random()*(i+1));[a[i],a[r]]=[a[r],a[i]]}g.res={};g.ll={};g.poolRes={};g.poolLl={};save();render();msg('Lottery done: the new draw is ready.')}
-  if(id==='reset'){g.res={};g.ll={};g.poolRes={};g.poolLl={};g.aw={};save();draw();msg('Results cleared.')}
-  if(id==='del'){S.games=S.games.filter(x=>x!==g);S.cur=S.games[0].id;save();render()}
-  if(id==='zin'||id==='zout'){Z=Math.max(.5,Math.min(1.6,Math.round((Z+(id==='zin'?.1:-.1))*10)/10));S.zoom=Z;save();draw()}
-  if(id==='dclose')$('dlg').close();
-  if(id==='pdf1')pdf([g]);
-  if(id==='pdfall')pdf(S.games);
-  const pick=t.closest('#dlist button');if(pick){
-    const p=pick.dataset.p;
-    if(p!=null&&p!==''){
-      const pi=+p,P0=buildPools(g),oldC=P0.pools[pi].B.champ;
-      g.poolRes[pi]=g.poolRes[pi]||{};g.poolLl[pi]=g.poolLl[pi]||{};
-      clearFrom(g.poolRes[pi],g.poolLl[pi],+pick.dataset.r-1);
-      g.poolLl[pi][pick.dataset.r]=pick.dataset.n;
-      if(buildPools(g).pools[pi].B.champ!==oldC){g.res={};g.ll={}}
-    }else{clearFrom(g.res,g.ll,+pick.dataset.r-1);g.ll[pick.dataset.r]=pick.dataset.n}
-    save();$('dlg').close();draw();
-  }
-});
-document.addEventListener('keydown',e=>{const h=e.target.closest?.('.tree .hit');if(h&&(e.key==='Enter'||e.key===' ')){e.preventDefault();hitAct(h)}});
-function hitAct(h){
-  const g=cur(),d=h.dataset,isP=d.p!=null&&d.p!=='',pi=isP?+d.p:null;
-  if(d.ll!=null){
-    const B=isP?buildPools(g).pools[pi].B:build(g),lo=B.R[+d.ll-1].losers;
-    $('dlist').innerHTML=lo.length?lo.map(n=>`<button data-p="${isP?pi:''}" data-r="${d.ll}" data-n="${esc(n)}">${esc(n)}</button>`).join(''):'<p>Fill in all results of the previous round first.</p>';
-    try{$('dlg').showModal()}catch(err){$('dlg').setAttribute('open','')}return;
-  }
-  if(d.bz!=null){const i=+d.bz;g.res.bronze=g.res.bronze===i?null:i;save();draw();return}
-  const r=+d.r,key=r+'-'+d.m,k=+d.k;
-  if(isP){
-    const oldC=buildPools(g).pools[pi].B.champ;
-    const res=g.poolRes[pi]=g.poolRes[pi]||{},ll=g.poolLl[pi]=g.poolLl[pi]||{};
-    if(res[key]===k)delete res[key];else res[key]=k;
-    clearFrom(res,ll,r);
-    if(buildPools(g).pools[pi].B.champ!==oldC){g.res={};g.ll={}}
-  }else{
-    if(g.res[key]===k)delete g.res[key];else g.res[key]=k;
-    clearFrom(g.res,g.ll,r);
-  }
-  save();draw();
-}
-document.addEventListener('input',e=>{
-  const g=cur(),t=e.target;
-  if(t.id==='ev'){S.ev=t.value;save()}
-  if(t.id==='gname'){g.name=t.value||'Game';save();const b=document.querySelector(`#tabs [data-id="${CSS.escape(g.id)}"]`);if(b)b.textContent=g.name}
-  if(t.dataset.aw){g.aw[t.dataset.aw]=t.value;save()}
-});
-document.addEventListener('change',e=>{
-  const g=cur(),t=e.target;
-  if(t.id==='prz'){g.prizes=+t.value;delete g.res.bronze;save();draw()}
-  if(t.id==='poolsz'){
-    if(t.value==='custom'){g.poolSize=Math.max(2,g.poolSize||8);$('pconf').hidden=false;$('cpoolsz').value=g.poolSize;$('cpoolsz').focus()}
-    else{g.poolSize=+t.value;g.poolPattern='';$('cpoolsz').value=g.poolSize||8;$('cpat').value='';g.res={};g.ll={};g.poolRes={};g.poolLl={}}
-    save();draw();
-  }
-  if(t.id==='cpoolsz'){g.poolSize=Math.max(2,Math.min(128,+t.value||8));g.poolPattern='';$('cpat').value='';$('poolsz').value=[4,8,16].includes(g.poolSize)?g.poolSize:'custom';g.res={};g.ll={};g.poolRes={};g.poolLl={};save();draw()}
-  if(t.id==='courts'){g.courts=Math.max(1,Math.min(32,+t.value||1));save();draw()}
-  if(t.id==='cpat'){g.poolPattern=t.value.trim();if(g.poolPattern)$('poolsz').value='custom';g.res={};g.ll={};g.poolRes={};g.poolLl={};save();draw()}
-  if(t.classList.contains('pcourt')){g.poolCourts=g.poolCourts||{};g.poolCourts[t.dataset.p]=+t.value;save();draw()}
-  if(t.id==='names'){setNames(t.value.split('\n'))}
-  if(t.id==='file'&&t.files[0])readFile(t.files[0]);
-});
-function setNames(list){
-  const g=cur();const n=list.map(s=>String(s??'').trim()).filter(Boolean);
-  if(n.length<2){msg('At least 2 names are needed.');return}
-  g.names=n.slice(0,256);g.res={};g.ll={};g.poolRes={};g.poolLl={};
-  if(/^player/i.test(n[0]))g.unit='Player';
-  save();render();msg(`${g.names.length} names placed in the bracket.`);
-}
-function pickCol(rows){
-  const hdr=/^(s\.?\s*no|sr|no|#|name|naam|player|team|players|teams|participant)/i;
-  const out=[];rows.forEach((row,i)=>{const c=(row||[]).map(v=>String(v??'').trim()).find(v=>v&&!/^\d+(\.0+)?$/.test(v));if(!c)return;if(i===0&&hdr.test(c))return;out.push(c)});
-  return out;
-}
-async function readFile(f){
-  try{
-    if(/\.(xlsx|xls)$/i.test(f.name)){
-      if(!window.XLSX){msg('The Excel reader did not load. Check your internet connection or try a CSV file.');return}
-      const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const ws=wb.Sheets[wb.SheetNames[0]];
-      setNames(pickCol(XLSX.utils.sheet_to_json(ws,{header:1,blankrows:false})));
-    }else{
-      const tx=await f.text();const sep=/\t/.test(tx)?'\t':/;/.test(tx.split('\n')[0])&&!/,/.test(tx.split('\n')[0])?';':',';
-      setNames(pickCol(tx.split(/\r?\n/).map(l=>l.split(sep).map(c=>c.replace(/^"|"$/g,'')))));
+    :root[data-theme=light] {
+      color-scheme: light
     }
-  }catch(err){msg('Could not read the file. Use an Excel or CSV file with names in the first column.')}
-  $('file').value='';
-}
 
-/* ---- PDF ---- */
-let DL=null;
-(async()=>{try{DL=await window.claude?.use?.('downloads')}catch(e){DL=null}})();
-document.querySelectorAll('.dl').forEach(b=>b.hidden=false);
-async function pdf(list){
-  if(!window.jspdf){msg('The PDF tool did not load. Check your internet connection and reopen the page.');return}
-  msg('Making the PDF…');
-  try{
-    const {jsPDF}=window.jspdf;let doc=null;
-    for(const g of list){
-      const P=buildPools(g);
-      if(P){
-        const unit=g.unit==='Team'?'teams':'players',per=Math.max(...P.pools.map(p=>p.sub.names.length))<=8?2:1;
-        for(let i=0;i<P.pools.length;i+=per){
-          const grp=P.pools.slice(i,i+per),ls=grp.map((p,j)=>{
-            const wv=p.waveCount>1?` · Wave ${p.wave}`:'';
-            const sg={...p.sub,name:j===0?`${g.name} — ${p.title}`:p.title,_sub:`Court ${p.court}${wv} · ${p.sub.names.length} ${unit} · ${p.B.matches} matches`};
-            return layout(sg,p.B,j===0?true:'sub');
-          });
-          const maxW=Math.max(...ls.map(l=>l.w)),totH=ls.reduce((a,l,j)=>a+l.h+(j?26:0),0);
-          const ori=maxW>=totH*0.9?'landscape':'portrait';
-          if(!doc)doc=new jsPDF({orientation:ori,unit:'mm',format:'a4'});else doc.addPage('a4',ori);
-          const pw=doc.internal.pageSize.getWidth(),ph=doc.internal.pageSize.getHeight(),m=12,s=Math.min((pw-2*m)/maxW,(ph-2*m)/totH);
-          let oy=m;ls.forEach(L=>{toPdf(doc,L,(pw-maxW*s)/2,oy,s);oy+=(L.h+26)*s});
-        }
-        const fL=layout({...P.fSub,_sub:`${P.pools.length} pool winners · ${P.fB.matches} matches`},P.fB,true);
-        const fOri=fL.w>=fL.h*0.9?'landscape':'portrait';
-        doc.addPage('a4',fOri);
-        const pw=doc.internal.pageSize.getWidth(),ph=doc.internal.pageSize.getHeight(),m=12,s=Math.min((pw-2*m)/fL.w,(ph-2*m)/fL.h);
-        toPdf(doc,fL,(pw-fL.w*s)/2,m,s);
-        continue;
+    :root[data-theme=dark] {
+      color-scheme: dark
+    }
+
+    * {
+      box-sizing: border-box;
+      min-width: 0
+    }
+
+    html,
+    body {
+      margin: 0
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font: 16px/1.5 Barlow, system-ui, sans-serif;
+      overflow-x: clip
+    }
+
+    h1,
+    h2,
+    h3 {
+      font-family: "Barlow Condensed", Barlow, sans-serif;
+      line-height: 1.05;
+      margin: 0
+    }
+
+    button,
+    input,
+    select,
+    textarea {
+      font: inherit;
+      color: inherit
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--gold);
+      outline-offset: 2px
+    }
+
+    .wrap {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding-left: max(16px, 4vw);
+      padding-right: max(16px, 4vw)
+    }
+
+    @media (prefers-reduced-motion:reduce) {
+
+      *,
+      *::before,
+      *::after {
+        animation: none !important;
+        transition: none !important
       }
-      const L=layout(g,build(g),true);
-      const fmt=g.names.length>24?'a3':'a4',ori=L.w>=L.h*0.9?'landscape':'portrait';
-      if(!doc)doc=new jsPDF({orientation:ori,unit:'mm',format:fmt});else doc.addPage(fmt,ori);
-      const pw=doc.internal.pageSize.getWidth(),ph=doc.internal.pageSize.getHeight(),m=12,s=Math.min((pw-2*m)/L.w,(ph-2*m)/L.h);
-      toPdf(doc,L,(pw-L.w*s)/2,m,s);
     }
-    const name=((list.length===1?list[0].name:S.ev+' brackets').replace(/[^\w\- ]+/g,'').trim()||'brackets')+'.pdf';
-    let dl=DL;
-    if(!dl&&window.claude?.use){try{dl=await Promise.race([window.claude.use('downloads'),new Promise(r=>setTimeout(()=>r(null),3000))])}catch(e){dl=null}}
-    if(dl){await dl.save({filename:name,data:doc.output('blob')})}
-    else{
-      /* downloaded copy / normal browser: save directly, or open the PDF if saving is blocked */
-      try{doc.save(name)}catch(e){const u=URL.createObjectURL(doc.output('blob'));window.open(u,'_blank')}
+  </style>
+</head>
+
+<body>
+  <style>
+    header {
+      background: var(--field);
+      color: #fff;
+      padding-top: 24px
     }
-    msg('PDF ready. You can print it now.');
-  }catch(err){msg('Could not save the PDF: '+(err?.message||'please try again'))}
-}
-render();
-}
-</script>
+
+    #ev {
+      font-family: "Barlow Condensed", Barlow, sans-serif;
+      font-weight: 800;
+      font-size: clamp(34px, 5vw, 52px);
+      line-height: 1.05;
+      background: transparent;
+      border: 0;
+      border-bottom: 2px dashed rgba(255, 255, 255, .35);
+      color: #fff;
+      width: 100%;
+      max-width: 720px;
+      padding: 0 0 4px
+    }
+
+    .hrow {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      margin: 10px 0 16px
+    }
+
+    .hrow p {
+      margin: 0;
+      color: #d9eee2
+    }
+
+    #tabs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto
+    }
+
+    #tabs button {
+      flex: none;
+      border: 0;
+      background: rgba(255, 255, 255, .12);
+      color: #fff;
+      padding: 10px 16px;
+      min-height: 44px;
+      border-radius: 10px 10px 0 0;
+      cursor: pointer;
+      font-weight: 600
+    }
+
+    #tabs button[aria-selected=true] {
+      background: var(--bg);
+      color: var(--ink)
+    }
+
+    #tabs .add {
+      background: transparent;
+      border: 1.5px dashed rgba(255, 255, 255, .6);
+      border-radius: 10px;
+      margin-bottom: 6px
+    }
+
+    .btn {
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 16px;
+      min-height: 44px;
+      cursor: pointer;
+      font-weight: 700;
+      background: var(--field);
+      color: #fff
+    }
+
+    .btn.alt {
+      background: var(--box);
+      color: var(--ink);
+      border: 1.5px solid var(--line)
+    }
+
+    .btn.gold {
+      background: var(--gold);
+      color: #1b1500
+    }
+
+    .dl[hidden] {
+      display: none
+    }
+  </style>
+  <header>
+    <div class="wrap">
+      <input id="ev" value="Sports Day 2026" aria-label="Event name">
+      <div class="hrow">
+        <p>Tap a name to move the winner to the next round. Tap again to undo.</p>
+        <button class="btn gold dl" id="pdfall" hidden>PDF of all games</button>
+      </div>
+      <nav id="tabs" aria-label="Games"></nav>
+    </div>
+  </header>
+
+  <style>
+    main.wrap {
+      padding-top: 24px;
+      padding-bottom: 56px
+    }
+
+    .top {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px 28px;
+      align-items: flex-end;
+      justify-content: space-between
+    }
+
+    #gname {
+      font-family: "Barlow Condensed", Barlow, sans-serif;
+      font-weight: 800;
+      font-size: clamp(32px, 4.4vw, 46px);
+      line-height: 1.05;
+      border: 0;
+      border-bottom: 2px dashed var(--soft);
+      background: transparent;
+      width: 100%;
+      max-width: 520px;
+      padding: 0
+    }
+
+    .sub {
+      color: var(--mute);
+      margin-top: 4px
+    }
+
+    .pod {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px
+    }
+
+    .pod div {
+      background: var(--soft);
+      border-radius: 12px;
+      padding: 8px 14px;
+      min-width: 130px
+    }
+
+    .pod small {
+      display: block;
+      color: var(--mute);
+      font-size: 13px
+    }
+
+    .pod b {
+      font-size: 18px
+    }
+
+    .pod .g1 {
+      background: var(--win)
+    }
+
+    .tools {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin: 18px 0 6px
+    }
+
+    .tools select {
+      min-height: 44px;
+      border: 1.5px solid var(--line);
+      border-radius: 10px;
+      background: var(--box);
+      padding: 8px 10px;
+      font-size: 16px
+    }
+
+    .tools label {
+      font-weight: 600;
+      color: var(--mute);
+      font-size: 14px
+    }
+
+    #file {
+      display: none
+    }
+
+    .board {
+      overflow-x: auto;
+      border-top: 1px solid var(--soft);
+      margin-top: 10px;
+      padding: 14px 0
+    }
+
+    .tree {
+      display: block
+    }
+
+    .tree text {
+      font-family: Barlow, Arial, sans-serif
+    }
+
+    .tree .hit {
+      cursor: pointer
+    }
+
+    .tree .hit:hover rect {
+      stroke: var(--gold)
+    }
+
+    .pcard {
+      background: var(--soft);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-top: 14px
+    }
+
+    .pcard.finals {
+      border: 2px solid var(--gold);
+      background: var(--box)
+    }
+
+    .phead {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px
+    }
+
+    .phead h3 {
+      font-size: 22px
+    }
+
+    .pbadge {
+      display: inline-block;
+      background: var(--field);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+      vertical-align: middle;
+      margin-left: 6px
+    }
+
+    .pbadge.alt {
+      background: var(--box);
+      color: var(--ink);
+      border: 1px solid var(--line)
+    }
+
+    .pcourt {
+      border: 0;
+      background: var(--field);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      vertical-align: middle;
+      margin-left: 6px;
+      cursor: pointer
+    }
+
+    .pconf {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 14px;
+      align-items: center;
+      background: var(--soft);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin: 8px 0 4px
+    }
+
+    .pconf[hidden] {
+      display: none
+    }
+
+    .pconf label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--mute)
+    }
+
+    .pconf input {
+      min-height: 38px;
+      border: 1.5px solid var(--line);
+      border-radius: 8px;
+      background: var(--box);
+      color: var(--ink);
+      padding: 4px 8px;
+      font-size: 15px
+    }
+
+    .pconf input[type=number] {
+      width: 72px
+    }
+
+    .pconf input[type=text] {
+      width: min(240px, 100%)
+    }
+
+    .pwin {
+      font-size: 14px;
+      color: var(--mute)
+    }
+
+    .pwin b {
+      color: var(--ink)
+    }
+
+    .pcard .board {
+      border-top: 1px solid var(--faint);
+      margin-top: 6px;
+      padding: 10px 0 2px
+    }
+
+    .tools [hidden] {
+      display: none
+    }
+
+    .aw {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+      gap: 12px;
+      margin-top: 10px
+    }
+
+    label.f {
+      display: block;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--mute);
+      margin-bottom: 4px
+    }
+
+    input.t,
+    textarea {
+      width: 100%;
+      font-size: 16px;
+      padding: 10px 12px;
+      border: 1.5px solid var(--line);
+      border-radius: 10px;
+      background: var(--box);
+      min-height: 44px
+    }
+
+    textarea {
+      min-height: 200px;
+      resize: vertical;
+      line-height: 1.4
+    }
+
+    details {
+      background: var(--soft);
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-top: 18px
+    }
+
+    summary {
+      cursor: pointer;
+      font-weight: 700;
+      min-height: 28px
+    }
+
+    .note {
+      font-size: 14px;
+      color: var(--mute);
+      margin: 8px 0 0
+    }
+
+    dialog {
+      border: 0;
+      border-radius: 14px;
+      padding: 18px;
+      background: var(--box);
+      color: var(--ink);
+      max-width: min(92vw, 380px)
+    }
+
+    dialog::backdrop {
+      background: rgba(0, 0, 0, .45)
+    }
+
+    dialog .list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin: 12px 0;
+      max-height: 50vh;
+      overflow: auto
+    }
+
+    dialog .list button {
+      min-height: 44px;
+      text-align: left;
+      border: 1.5px solid var(--line);
+      border-radius: 10px;
+      background: var(--box);
+      padding: 8px 12px;
+      cursor: pointer
+    }
+
+    #msg {
+      min-height: 22px;
+      color: var(--mute);
+      font-size: 14px
+    }
+
+    .zoom {
+      display: flex;
+      gap: 6px;
+      justify-content: flex-end;
+      margin-top: 6px
+    }
+
+    .zoom .btn {
+      width: 48px;
+      padding: 0;
+      font-size: 22px
+    }
+
+    .board {
+      -webkit-overflow-scrolling: touch
+    }
+
+    @media(max-width:600px) {
+      header {
+        padding-top: 16px
+      }
+
+      #ev {
+        font-size: 30px
+      }
+
+      #gname {
+        font-size: 30px
+      }
+
+      .tools {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px
+      }
+
+      .tools .btn {
+        width: 100%;
+        padding: 10px 8px;
+        font-size: 15px
+      }
+
+      .tools label {
+        display: none
+      }
+
+      .tools select {
+        grid-column: 1/-1;
+        width: 100%
+      }
+
+      .tools #pdf1 {
+        grid-column: 1/-1
+      }
+
+      .pod {
+        width: 100%
+      }
+
+      .pod div {
+        flex: 1 1 0;
+        min-width: 0;
+        padding: 8px 10px
+      }
+
+      .pod b {
+        font-size: 16px;
+        overflow-wrap: anywhere
+      }
+
+      .hrow {
+        margin: 8px 0 12px
+      }
+
+      .hrow p {
+        font-size: 14px
+      }
+
+      #pdfall {
+        width: 100%
+      }
+    }
+  </style>
+  <main class="wrap">
+    <div class="top">
+      <div style="flex:1 1 300px"><input id="gname" aria-label="Game name">
+        <div class="sub" id="gsub"></div>
+      </div>
+      <div class="pod" id="pod"></div>
+    </div>
+    <div class="tools">
+      <button class="btn" id="up">Excel / CSV upload</button><input type="file" id="file" accept=".csv,.txt,.xlsx,.xls">
+      <button class="btn alt" id="shuf">Lottery (shuffle)</button>
+      <label for="prz">Winners</label>
+      <select id="prz">
+        <option value="1">1 · Winner</option>
+        <option value="2">2 · Winner + Runner-up</option>
+        <option value="3">3 · Gold, Silver, Bronze</option>
+      </select>
+      <label for="poolsz">Format</label>
+      <select id="poolsz">
+        <option value="0">Straight bracket</option>
+        <option value="4">Pools of 4</option>
+        <option value="8">Pools of 8</option>
+        <option value="16">Pools of 16</option>
+        <option value="custom">Custom…</option>
+      </select>
+      <button class="btn alt" id="reset">Results reset</button>
+      <button class="btn gold dl" id="pdf1" hidden>PDF of this game</button>
+    </div>
+    <div class="pconf" id="pconf" hidden>
+      <label>Pool size <input type="number" id="cpoolsz" min="2" max="128" value="8"></label>
+      <label>Courts <input type="number" id="courts" min="1" max="32" value="4"></label>
+      <label>Custom sizes <input type="text" id="cpat" placeholder="Auto (e.g. 10,10,11,11)"></label>
+    </div>
+    <div id="msg" aria-live="polite"></div>
+    <div class="zoom"><button class="btn alt" id="zout" aria-label="Zoom out">−</button><button class="btn alt" id="zin"
+        aria-label="Zoom in">+</button></div>
+    <div id="board"></div>
+    <div id="awards"></div>
+    <details>
+      <summary>Edit names (one per line)</summary>
+      <textarea id="names" aria-label="Names"></textarea>
+      <p class="note">Put the names in the first column of your Excel or CSV file. When you upload it, every name is
+        placed in this list and in the bracket. To remove this game: <button class="btn alt" id="del"
+          style="min-height:36px;padding:4px 12px">Delete this game</button></p>
+    </details>
+  </main>
+  <dialog id="dlg">
+    <h3>Choose the lucky loser</h3>
+    <p class="note">This round has an odd number of winners, so the best losing team from the last round gets a second
+      chance. To change this pick later, tap the small LL ▾ button on the box.</p>
+    <div class="list" id="dlist"></div><button class="btn alt" id="dclose">Close</button>
+  </dialog>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script>
+    {
+      const KEY = 'sportsday-v2';
+      const DEF = [
+        ['cricket', 'Box Cricket', 10, 'Team', 2, ['Best Batsman', 'Best Bowler', 'Man of the Series']],
+        ['tug', 'Tug of War', 7, 'Team', 1], ['badminton', 'Badminton', 42, 'Player', 3, null, 8, 4], ['pickleball', 'Pickleball', 26, 'Player', 3],
+        ['shadow', 'Shadow Fight', 11, 'Player', 1], ['carrom', 'Carrom', 20, 'Team', 1], ['ff', 'Free Fire', 17, 'Team', 2], ['chess', 'Chess', 12, 'Player', 1]
+      ].map(([id, name, n, unit, prizes, awards, poolSize, courts]) => ({ id, name, unit, prizes, awards: awards || [], poolSize: poolSize || 0, courts: courts || 4, poolPattern: '', poolCourts: {}, names: Array.from({ length: n }, (_, i) => unit + ' ' + (i + 1)), res: {}, ll: {}, poolRes: {}, poolLl: {}, aw: {} }));
+      const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      let S = null; try { S = JSON.parse(localStorage.getItem(KEY)) } catch (e) { }
+      if (!S || !Array.isArray(S.games) || !S.games.length) S = { ev: 'Sports Day 2026', cur: 'cricket', games: DEF };
+      S.games.forEach(g => {
+        if (!g.poolRes) g.poolRes = {}; if (!g.poolLl) g.poolLl = {}; if (!g.poolCourts) g.poolCourts = {};
+        if (g.poolPattern == null) g.poolPattern = '';
+        if (g.id === 'badminton' && g.poolSize == null) { g.poolSize = 8; g.courts = 4; g.res = {}; g.ll = {} }
+        if (g.poolSize == null) g.poolSize = 0; if (g.courts == null) g.courts = 4;
+      });
+      const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)) } catch (e) { } };
+      const cur = () => S.games.find(g => g.id === S.cur) || S.games[0];
+      const $ = id => document.getElementById(id);
+      let Z = +S.zoom || (innerWidth < 600 ? .8 : 1);
+
+      const pName = i => 'Pool ' + (i < 26 ? String.fromCharCode(65 + i) : (i + 1));
+      function splitPools(names, size, pattern) {
+        if (pattern && String(pattern).trim()) {
+          const nums = String(pattern).split(/[\s,;+]+/).map(x => parseInt(x, 10)).filter(n => n >= 2);
+          if (nums.length) {
+            const pools = []; let i = 0;
+            for (const n of nums) { if (i >= names.length) break; pools.push(names.slice(i, i + n)); i += n }
+            if (i < names.length) { const rem = names.slice(i); if (rem.length === 1 && pools.length) pools[pools.length - 1] = pools[pools.length - 1].concat(rem); else pools.push(rem) }
+            return pools;
+          }
+        }
+        if (!size || names.length <= size) return [names];
+        const pools = [], minTail = Math.max(2, Math.floor(size / 2)); let i = 0;
+        while (i < names.length) {
+          const rem = names.length - i;
+          if (rem > size && rem < size + minTail) { const h = Math.ceil(rem / 2); pools.push(names.slice(i, i + h), names.slice(i + h)); break }
+          pools.push(names.slice(i, i + size)); i += size;
+        }
+        return pools;
+      }
+      function buildPools(g) {
+        const list = splitPools(g.names, g.poolSize, g.poolPattern);
+        if (list.length <= 1) return null;
+        const courts = Math.max(1, g.courts || 4), counts = {};
+        const pools = list.map((names, i) => {
+          const sub = { id: g.id + '-p' + i, name: pName(i), unit: g.unit, prizes: 1, awards: [], names, res: g.poolRes[i] || {}, ll: g.poolLl[i] || {}, aw: {} };
+          const B = build(sub), raw = +(g.poolCourts?.[i] || 0), court = (raw >= 1 && raw <= courts) ? raw : ((i % courts) + 1);
+          counts[court] = (counts[court] || 0) + 1;
+          return { i, title: pName(i), court, wave: counts[court], sub, B };
+        });
+        const waveCount = Math.max(...Object.values(counts));
+        pools.forEach(p => p.waveCount = waveCount);
+        const fSub = {
+          id: g.id + '-f', name: g.name + ' — Finals', unit: g.unit, prizes: g.prizes, awards: g.awards,
+          names: pools.map(p => ({ name: p.B.champ, ph: p.title + ' winner' })), res: g.res, ll: g.ll, aw: g.aw
+        };
+        const fB = build(fSub);
+        return { pools, fSub, fB, poolMatches: pools.reduce((a, p) => a + p.B.matches, 0) };
+      }
+
+      /* ---- bracket model: everyone plays round 1; odd count -> one 3-team match; odd winners -> lucky loser ---- */
+      function build(g) {
+        let slots = g.names.map(n => typeof n === 'string' ? { name: n } : { name: n?.name || null, ph: n?.ph || '' }), r = 0, no = 1; const R = [];
+        while (slots.length > 1) {
+          const L = slots.length, grs = [];
+          if (L % 2) { for (let i = 0; i < L - 3; i += 2)grs.push([i, i + 1]); grs.push([L - 3, L - 2, L - 1]) }
+          else for (let i = 0; i < L; i += 2)grs.push([i, i + 1]);
+          const mt = grs.map((gr, m) => { const ready = gr.every(x => slots[x].name); let w = g.res[r + '-' + m]; if (!(ready && w != null && w < gr.length)) w = null; const o = { gr, w, no, ready }; no += gr.length - 1; return o });
+          const next = mt.map(x => x.w != null ? { name: slots[x.gr[x.w]].name } : { name: null, ph: 'Winner M' + x.no + (x.gr.length === 3 ? '–' + (x.no + 1) : '') });
+          const losers = []; mt.forEach(x => { if (x.w != null) x.gr.forEach((s, k) => { if (k !== x.w) losers.push(slots[s].name) }) });
+          if (next.length > 1 && next.length % 2) { const ch = g.ll[r + 1]; next.push({ name: ch && losers.includes(ch) ? ch : null, ph: 'Lucky loser', ll: true }) }
+          R.push({ slots, mt, losers }); slots = next; r++;
+        }
+        R.push({ slots, mt: [], losers: [] });
+        const F = R.length - 2, out = { R, matches: no - 1, champ: R.at(-1).slots[0]?.name || null, ru: null, third: null, semi: null };
+        if (F >= 0 && R[F].slots.length === 2) { const m = R[F].mt[0]; if (m.w != null) out.ru = R[F].slots[m.gr[1 - m.w]].name }
+        const Sf = F - 1;
+        if (g.prizes === 3 && Sf >= 0 && R[Sf].mt.length === 2 && R[Sf].mt.every(m => m.gr.length === 2)) {
+          const lo = R[Sf].mt.map(m => m.w != null ? R[Sf].slots[m.gr[1 - m.w]].name : null);
+          const b = g.res.bronze; out.semi = { lo, no: no, w: (b != null && lo[0] && lo[1]) ? b : null };
+          if (out.semi.w != null) out.third = lo[out.semi.w]; out.matches++;
+        }
+        return out;
+      }
+      const rname = (c, r) => c === 1 ? 'Winner' : c === 2 ? 'Final' : c === 4 ? 'Semi final' : c === 8 ? 'Quarter final' : 'Round ' + (r + 1);
+      const cut = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
+
+      /* ---- layout (shared by screen SVG and vector PDF) ---- */
+      const PAL = { line: '#2a3830', box: '#ffffff', ink: '#13201a', mute: '#5b6a62', win: '#fff1bf', gold: '#f5b700', faint: '#b9c2bd', champ: '#1b1500', green: '#0e6b3a', white: '#ffffff' };
+      const VAR = { line: 'var(--line)', box: 'var(--box)', ink: 'var(--ink)', mute: 'var(--mute)', win: 'var(--win)', gold: 'var(--gold)', faint: 'var(--faint)', champ: '#1b1500', green: 'var(--field)', white: 'var(--box)' };
+      function layout(g, B, exp) {
+        const U = 44, W = 176, G = 40, BH = 34, R = B.R;
+        const pod = podium(g, B);
+        const HEAD = exp === 'sub' ? 58 : (exp ? 118 : 0), TOP = HEAD + 28;
+        const pos = {}; let leaf = 0;
+        const lay = (r, i) => {
+          let y; const s = R[r].slots[i];
+          if (r === 0 || s.ll) y = leaf++ * U; else { const gr = R[r - 1].mt[i].gr; y = gr.reduce((a, x) => a + lay(r - 1, x), 0) / gr.length }
+          pos[r + '-' + i] = y; return y
+        };
+        lay(R.length - 1, 0);
+        const cols = R.length, w = Math.max(cols * (W + G) - G + 2, exp ? 760 : 0), h0 = TOP + leaf * U;
+        const it = [], seg = [];
+        const T = (x, y, str, o = {}) => it.push({ t: 'text', x, y, str, size: o.size || 13, color: o.color || 'mute', bold: o.bold !== false, anchor: o.anchor || 'start' });
+        if (exp) {
+          const sub = g._sub || `${g.names.length} ${g.unit === 'Team' ? 'teams' : 'players'} · ${B.matches} matches`;
+          const py = exp === 'sub' ? 4 : 58;
+          if (exp === 'sub') { T(0, 22, g.name, { size: 20, color: 'green' }); T(0, 44, sub, { size: 13, bold: false }) }
+          else { T(0, 34, S.ev, { size: 30, color: 'ink' }); T(0, 70, g.name, { size: 24, color: 'green' }); T(0, 96, sub, { size: 14, bold: false }) }
+          let px = w; pod.slice().reverse().forEach(([l, v]) => {
+            const bw = 170; px -= bw + (px < w ? 10 : 0);
+            it.push({ t: 'box', x: px, y: py, w: bw, h: 46, fill: l === 'Winner' || l === 'Gold' ? 'win' : 'white', stroke: l === 'Winner' || l === 'Gold' ? 'gold' : 'line', txt: '', tc: 'ink' });
+            T(px + 10, py + 16, l, { size: 11 }); if (v) T(px + 10, py + 38, cut(v, 20), { size: 15, color: 'ink' })
+          });
+        }
+        R.forEach((rd, r) => T(r * (W + G), HEAD + 14, rname(rd.slots.length, r)));
+        R.forEach((rd, r) => rd.slots.forEach((s, i) => {
+          const x = r * (W + G), y = pos[r + '-' + i] + TOP;
+          if (r > 0 && !s.ll) {
+            const m = R[r - 1].mt[i], ys = m.gr.map(k => pos[(r - 1) + '-' + k] + TOP + BH / 2), mx = x - G / 2;
+            ys.forEach(yy => seg.push([x - G, yy, mx, yy])); seg.push([mx, Math.min(...ys), mx, Math.max(...ys)], [mx, y + BH / 2, x, y + BH / 2]);
+            T(x - G + 3, Math.min(...ys) - 5, 'M' + m.no + (m.gr.length === 3 ? '–' + (m.no + 1) : ''), { size: 11 })
+          }
+          const last = r === R.length - 1, mi = last ? -1 : rd.mt.findIndex(m => m.gr.includes(i)), m = mi >= 0 ? rd.mt[mi] : null, k = m ? m.gr.indexOf(i) : -1;
+          const b = { t: 'box', x: x + 1, y, w: W, h: BH, fill: 'box', stroke: 'line', tc: 'ink', fw: 600, txt: s.name || '', italic: false, dash: false };
+          if (!s.name) { if (exp) { b.txt = '' } else { b.txt = s.ph || ''; b.tc = 'mute'; b.dash = true; b.fw = 400; b.italic = true } }
+          if (m && m.w != null) { if (m.w === k) { b.fill = 'win'; b.stroke = 'gold'; b.fw = 700 } else { b.tc = 'faint'; b.stroke = 'faint'; b.strike = true } }
+          if (last) { b.stroke = 'gold'; if (s.name) { b.fill = 'gold'; b.tc = 'champ'; b.fw = 800 } }
+          if (s.ll) b.tag = 'Lucky loser';
+          if (!exp) { if (m && m.ready && s.name) { b.hit = { r, m: mi, k }; if (s.ll) b.llEdit = r } else if (s.ll) b.hit = { ll: r } }
+          it.push(b);
+        }));
+        let h = h0;
+        if (B.semi) {
+          const y0 = h0 + 24; T(0, y0, '3rd place match · M' + B.semi.no, { size: 14, color: 'ink' });
+          B.semi.lo.forEach((nm, i) => {
+            const y = y0 + 12 + i * (BH + 10), won = B.semi.w === i, lost = B.semi.w != null && !won;
+            const b = { t: 'box', x: 1, y, w: W, h: BH, fill: won ? 'win' : 'box', stroke: won ? 'gold' : lost ? 'faint' : 'line', tc: nm ? (lost ? 'faint' : 'ink') : 'mute', fw: won ? 700 : 600, txt: nm || (exp ? '' : 'Semi final loser'), italic: !nm, dash: !nm && !exp, strike: lost };
+            if (!exp && B.semi.lo[0] && B.semi.lo[1]) b.hit = { bz: i }; it.push(b)
+          });
+          h = y0 + 12 + 2 * (BH + 10)
+        }
+        if (exp && g.awards.length) { h += 30; T(0, h, g.awards.map(a => a + ': ' + (g.aw[a] || '________________')).join('      '), { size: 14, color: 'ink', bold: false }) }
+        return { w, h: h + 12, it, seg };
+      }
+      function toSvg(L, pIdx) {
+        const C = VAR, pa = pIdx != null ? ` data-p="${pIdx}"` : ''; let o = '';
+        for (const b of L.it) {
+          if (b.t === 'text') { o += `<text x="${b.x}" y="${b.y}" font-size="${b.size}" font-weight="${b.bold ? 700 : 400}" fill="${C[b.color]}" text-anchor="${b.anchor}">${esc(b.str)}</text>`; continue }
+          const h = b.hit, attrs = h ? ` class="hit" tabindex="0" role="button" aria-label="${esc(b.txt || b.tag || '')}"${pa} ${h.ll != null ? `data-ll="${h.ll}"` : h.bz != null ? `data-bz="${h.bz}"` : `data-r="${h.r}" data-m="${h.m}" data-k="${h.k}"`}` : '';
+          o += `<g${attrs}><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="7" fill="${C[b.fill]}" stroke="${C[b.stroke]}" stroke-width="1.5"${b.dash ? ' stroke-dasharray="4 3"' : ''}/>`;
+          if (b.txt) o += `<text x="${b.x + 11}" y="${b.y + 22}" font-size="14" font-weight="${b.fw}" fill="${C[b.tc]}"${b.italic ? ' font-style="italic"' : ''}${b.strike ? ' text-decoration="line-through"' : ''}>${esc(cut(b.txt, b.tag ? 15 : 22))}</text>`;
+          if (b.tag && b.llEdit == null) o += `<text x="${b.x + b.w - 8}" y="${b.y + 21}" font-size="10" font-weight="700" fill="${C.mute}" text-anchor="end">${b.txt ? 'LL' : ''}</text>`;
+          o += '</g>';
+          if (b.llEdit != null) o += `<g class="hit" tabindex="0" role="button" aria-label="Change lucky loser"${pa} data-ll="${b.llEdit}"><rect x="${b.x + b.w - 46}" y="${b.y + 6}" width="40" height="22" rx="5" fill="${C.faint}" fill-opacity=".35" stroke="${C.line}" stroke-width="1"/><text x="${b.x + b.w - 26}" y="${b.y + 21}" font-size="10" font-weight="700" fill="${C.ink}" text-anchor="middle">LL ▾</text></g>`;
+        }
+        const p = L.seg.map(s => `M${s[0]} ${s[1]}L${s[2]} ${s[3]}`).join('');
+        return `<svg class="tree" role="img" aria-label="Bracket" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${L.w} ${L.h}" width="${L.w * Z}" height="${L.h * Z}"><path d="${p}" fill="none" stroke="${C.line}" stroke-width="1.5"/>${o}</svg>`;
+      }
+      function toPdf(doc, L, ox, oy, s) {
+        const C = PAL, pt = px => px * s * 72 / 25.4, X = v => ox + v * s, Y = v => oy + v * s;
+        doc.setLineWidth(1.2 * s); doc.setDrawColor(C.line); doc.setLineDashPattern([], 0);
+        for (const g of L.seg) doc.line(X(g[0]), Y(g[1]), X(g[2]), Y(g[3]));
+        for (const b of L.it) {
+          if (b.t === 'text') { doc.setFont('helvetica', b.bold ? 'bold' : 'normal'); doc.setFontSize(pt(b.size)); doc.setTextColor(C[b.color]); doc.text(String(b.str), X(b.x), Y(b.y), { align: b.anchor === 'end' ? 'right' : 'left' }); continue }
+          doc.setFillColor(C[b.fill]); doc.setDrawColor(C[b.stroke]); doc.setLineWidth(1.4 * s);
+          doc.roundedRect(X(b.x), Y(b.y), b.w * s, b.h * s, 6 * s, 6 * s, 'FD');
+          if (b.txt) {
+            doc.setFont('helvetica', b.fw >= 700 ? 'bold' : 'normal'); doc.setFontSize(pt(14)); doc.setTextColor(C[b.tc]); const t = cut(b.txt, b.tag ? 17 : 22); doc.text(t, X(b.x + 11), Y(b.y + 22));
+            if (b.strike) { const tw = doc.getTextWidth(t); doc.setDrawColor(C.faint); doc.setLineWidth(1 * s); doc.line(X(b.x + 11), Y(b.y + 17), X(b.x + 11) + tw, Y(b.y + 17)) }
+          }
+          if (b.tag) { doc.setFont('helvetica', 'bold'); doc.setFontSize(pt(9)); doc.setTextColor(C.mute); doc.text(b.txt ? 'LL' : 'Lucky loser', X(b.x + b.w - 7), Y(b.y + (b.txt ? 21 : 13)), { align: 'right' }) }
+        }
+      }
+      function podium(g, B) {
+        const L = g.prizes === 3 ? ['Gold', 'Silver', 'Bronze'] : ['Winner', 'Runner-up'];
+        const v = [B.champ, B.ru, B.third]; return v.slice(0, g.prizes).map((x, i) => [g.prizes === 1 ? 'Winner' : L[i], x])
+      }
+      /* ---- render ---- */
+      function render() {
+        const g = cur();
+        $('tabs').innerHTML = S.games.map(x => `<button role="tab" data-id="${esc(x.id)}" aria-selected="${x.id === g.id}">${esc(x.name)}</button>`).join('') + '<button class="add" id="addg">+ New game</button>';
+        $('ev').value = S.ev; $('gname').value = g.name; $('prz').value = g.prizes;
+        $('poolsz').value = g.poolPattern ? 'custom' : ([0, 4, 8, 16].includes(g.poolSize || 0) ? (g.poolSize || 0) : 'custom');
+        $('cpoolsz').value = g.poolSize || 8; $('courts').value = g.courts || 4; $('cpat').value = g.poolPattern || '';
+        $('names').value = g.names.join('\n');
+        draw();
+      }
+      function draw() {
+        const g = cur(), P = buildPools(g), unit = g.unit === 'Team' ? 'teams' : 'players', courts = Math.max(1, g.courts || 4);
+        $('pconf').hidden = !(g.poolSize || g.poolPattern);
+        if (P) {
+          const sizes = P.pools.map(p => p.sub.names.length).join('-');
+          const cOpts = c => Array.from({ length: courts }, (_, i) => `<option value="${i + 1}"${i + 1 === c ? ' selected' : ''}>Court ${i + 1}</option>`).join('');
+          $('gsub').innerHTML = `${g.names.length} ${unit} · ${P.pools.length} pools (${sizes}) across ${courts} court${courts > 1 ? 's' : ''} · ${P.poolMatches + P.fB.matches} matches · <a href="#finals-card" style="color:inherit;font-weight:700">Jump to Finals ↓</a>`;
+          $('pod').innerHTML = podium(P.fSub, P.fB).map(([l, x], i) => `<div class="${i ? '' : 'g1'}"><small>${l}</small><b>${x ? esc(x) : '—'}</b></div>`).join('');
+          $('board').innerHTML = P.pools.map(p => `<section class="pcard"><div class="phead"><div><h3>${esc(p.title)} <select class="pcourt" data-p="${p.i}" aria-label="Court for ${esc(p.title)}">${cOpts(p.court)}</select>${p.waveCount > 1 ? `<span class="pbadge alt">Wave ${p.wave}</span>` : ''}</h3><small style="color:var(--mute)">${p.sub.names.length} ${unit} · ${p.B.matches} matches</small></div><div class="pwin">Winner: <b>${p.B.champ ? esc(p.B.champ) : '—'}</b></div></div><div class="board">${toSvg(layout(p.sub, p.B, false), p.i)}</div></section>`).join('')
+            + `<section class="pcard finals" id="finals-card"><div class="phead"><div><h3>Championship Finals</h3><small style="color:var(--mute)">${P.pools.length} pool winners · ${P.fB.matches} matches</small></div><div class="pwin">Champion: <b>${P.fB.champ ? esc(P.fB.champ) : '—'}</b></div></div><div class="board">${toSvg(layout(P.fSub, P.fB, false))}</div></section>`;
+        } else {
+          const B = build(g);
+          $('board').innerHTML = `<div class="board">${toSvg(layout(g, B, false))}</div>`;
+          $('gsub').textContent = `${g.names.length} ${unit} · no byes, everyone plays round 1 · ${B.matches} matches`;
+          $('pod').innerHTML = podium(g, B).map(([l, x], i) => `<div class="${i ? '' : 'g1'}"><small>${l}</small><b>${x ? esc(x) : '—'}</b></div>`).join('');
+        }
+        $('awards').innerHTML = g.awards.length ? `<div class="aw">${g.awards.map((a, i) => `<div><label class="f" for="aw${i}">${esc(a)}</label><input class="t" id="aw${i}" data-aw="${esc(a)}" value="${esc(g.aw[a] || '')}" placeholder="Enter name"></div>`).join('')}</div>` : '';
+        $('del').style.display = DEF.find(d => d.id === g.id) ? 'none' : '';
+      }
+      const clearFrom = (res, ll, r) => { for (const k of Object.keys(res)) if (k === 'bronze' || +k.split('-')[0] > r) delete res[k]; for (const k of Object.keys(ll)) if (+k > r) delete ll[k] };
+      const msg = t => { $('msg').textContent = t };
+
+      document.addEventListener('click', async e => {
+        const g = cur(), t = e.target;
+        const tab = t.closest('#tabs button');
+        if (tab) { if (tab.id === 'addg') { const id = 'g' + Date.now(); S.games.push({ id, name: 'New game', unit: 'Team', prizes: 1, awards: [], poolSize: 0, courts: 4, poolPattern: '', poolCourts: {}, names: Array.from({ length: 8 }, (_, i) => 'Team ' + (i + 1)), res: {}, ll: {}, poolRes: {}, poolLl: {}, aw: {} }); S.cur = id } else S.cur = tab.dataset.id; save(); render(); msg(''); return }
+        const h = t.closest('.tree .hit'); if (h) return hitAct(h);
+        const id = t.closest('button')?.id;
+        if (id === 'up') $('file').click();
+        if (id === 'shuf') { const a = g.names; for (let i = a.length - 1; i > 0; i--) { const r = Math.floor(Math.random() * (i + 1));[a[i], a[r]] = [a[r], a[i]] } g.res = {}; g.ll = {}; g.poolRes = {}; g.poolLl = {}; save(); render(); msg('Lottery done: the new draw is ready.') }
+        if (id === 'reset') { g.res = {}; g.ll = {}; g.poolRes = {}; g.poolLl = {}; g.aw = {}; save(); draw(); msg('Results cleared.') }
+        if (id === 'del') { S.games = S.games.filter(x => x !== g); S.cur = S.games[0].id; save(); render() }
+        if (id === 'zin' || id === 'zout') { Z = Math.max(.5, Math.min(1.6, Math.round((Z + (id === 'zin' ? .1 : -.1)) * 10) / 10)); S.zoom = Z; save(); draw() }
+        if (id === 'dclose') $('dlg').close();
+        if (id === 'pdf1') pdf([g]);
+        if (id === 'pdfall') pdf(S.games);
+        const pick = t.closest('#dlist button'); if (pick) {
+          const p = pick.dataset.p;
+          if (p != null && p !== '') {
+            const pi = +p, P0 = buildPools(g), oldC = P0.pools[pi].B.champ;
+            g.poolRes[pi] = g.poolRes[pi] || {}; g.poolLl[pi] = g.poolLl[pi] || {};
+            clearFrom(g.poolRes[pi], g.poolLl[pi], +pick.dataset.r - 1);
+            g.poolLl[pi][pick.dataset.r] = pick.dataset.n;
+            if (buildPools(g).pools[pi].B.champ !== oldC) { g.res = {}; g.ll = {} }
+          } else { clearFrom(g.res, g.ll, +pick.dataset.r - 1); g.ll[pick.dataset.r] = pick.dataset.n }
+          save(); $('dlg').close(); draw();
+        }
+      });
+      document.addEventListener('keydown', e => { const h = e.target.closest?.('.tree .hit'); if (h && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); hitAct(h) } });
+      function hitAct(h) {
+        const g = cur(), d = h.dataset, isP = d.p != null && d.p !== '', pi = isP ? +d.p : null;
+        if (d.ll != null) {
+          const B = isP ? buildPools(g).pools[pi].B : build(g), lo = B.R[+d.ll - 1].losers;
+          $('dlist').innerHTML = lo.length ? lo.map(n => `<button data-p="${isP ? pi : ''}" data-r="${d.ll}" data-n="${esc(n)}">${esc(n)}</button>`).join('') : '<p>Fill in all results of the previous round first.</p>';
+          try { $('dlg').showModal() } catch (err) { $('dlg').setAttribute('open', '') } return;
+        }
+        if (d.bz != null) { const i = +d.bz; g.res.bronze = g.res.bronze === i ? null : i; save(); draw(); return }
+        const r = +d.r, key = r + '-' + d.m, k = +d.k;
+        if (isP) {
+          const oldC = buildPools(g).pools[pi].B.champ;
+          const res = g.poolRes[pi] = g.poolRes[pi] || {}, ll = g.poolLl[pi] = g.poolLl[pi] || {};
+          if (res[key] === k) delete res[key]; else res[key] = k;
+          clearFrom(res, ll, r);
+          if (buildPools(g).pools[pi].B.champ !== oldC) { g.res = {}; g.ll = {} }
+        } else {
+          if (g.res[key] === k) delete g.res[key]; else g.res[key] = k;
+          clearFrom(g.res, g.ll, r);
+        }
+        save(); draw();
+      }
+      document.addEventListener('input', e => {
+        const g = cur(), t = e.target;
+        if (t.id === 'ev') { S.ev = t.value; save() }
+        if (t.id === 'gname') { g.name = t.value || 'Game'; save(); const b = document.querySelector(`#tabs [data-id="${CSS.escape(g.id)}"]`); if (b) b.textContent = g.name }
+        if (t.dataset.aw) { g.aw[t.dataset.aw] = t.value; save() }
+      });
+      document.addEventListener('change', e => {
+        const g = cur(), t = e.target;
+        if (t.id === 'prz') { g.prizes = +t.value; delete g.res.bronze; save(); draw() }
+        if (t.id === 'poolsz') {
+          if (t.value === 'custom') { g.poolSize = Math.max(2, g.poolSize || 8); $('pconf').hidden = false; $('cpoolsz').value = g.poolSize; $('cpoolsz').focus() }
+          else { g.poolSize = +t.value; g.poolPattern = ''; $('cpoolsz').value = g.poolSize || 8; $('cpat').value = ''; g.res = {}; g.ll = {}; g.poolRes = {}; g.poolLl = {} }
+          save(); draw();
+        }
+        if (t.id === 'cpoolsz') { g.poolSize = Math.max(2, Math.min(128, +t.value || 8)); g.poolPattern = ''; $('cpat').value = ''; $('poolsz').value = [4, 8, 16].includes(g.poolSize) ? g.poolSize : 'custom'; g.res = {}; g.ll = {}; g.poolRes = {}; g.poolLl = {}; save(); draw() }
+        if (t.id === 'courts') { g.courts = Math.max(1, Math.min(32, +t.value || 1)); save(); draw() }
+        if (t.id === 'cpat') { g.poolPattern = t.value.trim(); if (g.poolPattern) $('poolsz').value = 'custom'; g.res = {}; g.ll = {}; g.poolRes = {}; g.poolLl = {}; save(); draw() }
+        if (t.classList.contains('pcourt')) { g.poolCourts = g.poolCourts || {}; g.poolCourts[t.dataset.p] = +t.value; save(); draw() }
+        if (t.id === 'names') { setNames(t.value.split('\n')) }
+        if (t.id === 'file' && t.files[0]) readFile(t.files[0]);
+      });
+      function setNames(list) {
+        const g = cur(); const n = list.map(s => String(s ?? '').trim()).filter(Boolean);
+        if (n.length < 2) { msg('At least 2 names are needed.'); return }
+        g.names = n.slice(0, 256); g.res = {}; g.ll = {}; g.poolRes = {}; g.poolLl = {};
+        if (/^player/i.test(n[0])) g.unit = 'Player';
+        save(); render(); msg(`${g.names.length} names placed in the bracket.`);
+      }
+      function pickCol(rows) {
+        const hdr = /^(s\.?\s*no|sr|no|#|name|naam|player|team|players|teams|participant)/i;
+        const out = []; rows.forEach((row, i) => { const c = (row || []).map(v => String(v ?? '').trim()).find(v => v && !/^\d+(\.0+)?$/.test(v)); if (!c) return; if (i === 0 && hdr.test(c)) return; out.push(c) });
+        return out;
+      }
+      async function readFile(f) {
+        try {
+          if (/\.(xlsx|xls)$/i.test(f.name)) {
+            if (!window.XLSX) { msg('The Excel reader did not load. Check your internet connection or try a CSV file.'); return }
+            const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }); const ws = wb.Sheets[wb.SheetNames[0]];
+            setNames(pickCol(XLSX.utils.sheet_to_json(ws, { header: 1, blankrows: false })));
+          } else {
+            const tx = await f.text(); const sep = /\t/.test(tx) ? '\t' : /;/.test(tx.split('\n')[0]) && !/,/.test(tx.split('\n')[0]) ? ';' : ',';
+            setNames(pickCol(tx.split(/\r?\n/).map(l => l.split(sep).map(c => c.replace(/^"|"$/g, '')))));
+          }
+        } catch (err) { msg('Could not read the file. Use an Excel or CSV file with names in the first column.') }
+        $('file').value = '';
+      }
+
+      /* ---- PDF ---- */
+      let DL = null;
+      (async () => { try { DL = await window.claude?.use?.('downloads') } catch (e) { DL = null } })();
+      document.querySelectorAll('.dl').forEach(b => b.hidden = false);
+      async function pdf(list) {
+        if (!window.jspdf) { msg('The PDF tool did not load. Check your internet connection and reopen the page.'); return }
+        msg('Making the PDF…');
+        try {
+          const { jsPDF } = window.jspdf; let doc = null;
+          for (const g of list) {
+            const P = buildPools(g);
+            if (P) {
+              const unit = g.unit === 'Team' ? 'teams' : 'players', per = Math.max(...P.pools.map(p => p.sub.names.length)) <= 8 ? 2 : 1;
+              for (let i = 0; i < P.pools.length; i += per) {
+                const grp = P.pools.slice(i, i + per), ls = grp.map((p, j) => {
+                  const wv = p.waveCount > 1 ? ` · Wave ${p.wave}` : '';
+                  const sg = { ...p.sub, name: j === 0 ? `${g.name} — ${p.title}` : p.title, _sub: `Court ${p.court}${wv} · ${p.sub.names.length} ${unit} · ${p.B.matches} matches` };
+                  return layout(sg, p.B, j === 0 ? true : 'sub');
+                });
+                const maxW = Math.max(...ls.map(l => l.w)), totH = ls.reduce((a, l, j) => a + l.h + (j ? 26 : 0), 0);
+                const ori = maxW >= totH * 0.9 ? 'landscape' : 'portrait';
+                if (!doc) doc = new jsPDF({ orientation: ori, unit: 'mm', format: 'a4' }); else doc.addPage('a4', ori);
+                const pw = doc.internal.pageSize.getWidth(), ph = doc.internal.pageSize.getHeight(), m = 12, s = Math.min((pw - 2 * m) / maxW, (ph - 2 * m) / totH);
+                let oy = m; ls.forEach(L => { toPdf(doc, L, (pw - maxW * s) / 2, oy, s); oy += (L.h + 26) * s });
+              }
+              const fL = layout({ ...P.fSub, _sub: `${P.pools.length} pool winners · ${P.fB.matches} matches` }, P.fB, true);
+              const fOri = fL.w >= fL.h * 0.9 ? 'landscape' : 'portrait';
+              doc.addPage('a4', fOri);
+              const pw = doc.internal.pageSize.getWidth(), ph = doc.internal.pageSize.getHeight(), m = 12, s = Math.min((pw - 2 * m) / fL.w, (ph - 2 * m) / fL.h);
+              toPdf(doc, fL, (pw - fL.w * s) / 2, m, s);
+              continue;
+            }
+            const L = layout(g, build(g), true);
+            const fmt = g.names.length > 24 ? 'a3' : 'a4', ori = L.w >= L.h * 0.9 ? 'landscape' : 'portrait';
+            if (!doc) doc = new jsPDF({ orientation: ori, unit: 'mm', format: fmt }); else doc.addPage(fmt, ori);
+            const pw = doc.internal.pageSize.getWidth(), ph = doc.internal.pageSize.getHeight(), m = 12, s = Math.min((pw - 2 * m) / L.w, (ph - 2 * m) / L.h);
+            toPdf(doc, L, (pw - L.w * s) / 2, m, s);
+          }
+          const name = ((list.length === 1 ? list[0].name : S.ev + ' brackets').replace(/[^\w\- ]+/g, '').trim() || 'brackets') + '.pdf';
+          let dl = DL;
+          if (!dl && window.claude?.use) { try { dl = await Promise.race([window.claude.use('downloads'), new Promise(r => setTimeout(() => r(null), 3000))]) } catch (e) { dl = null } }
+          if (dl) { await dl.save({ filename: name, data: doc.output('blob') }) }
+          else {
+            /* downloaded copy / normal browser: save directly, or open the PDF if saving is blocked */
+            try { doc.save(name) } catch (e) { const u = URL.createObjectURL(doc.output('blob')); window.open(u, '_blank') }
+          }
+          msg('PDF ready. You can print it now.');
+        } catch (err) { msg('Could not save the PDF: ' + (err?.message || 'please try again')) }
+      }
+      render();
+    }
+  </script>
 </body>
+
 </html>

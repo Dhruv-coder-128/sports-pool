@@ -3,6 +3,29 @@
 const M = window.Model;
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const IC = {
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  grid: '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+  sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+  plus: '<path d="M5 12h14M12 5v14"/>', minus: '<path d="M5 12h14"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  copy: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  trash: '<path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
+  upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>',
+  shuffle: '<path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22M18 2l4 4-4 4M2 6h1.9c1.5 0 2.9.9 3.6 2.2M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8M18 14l4 4-4 4"/>',
+  file: '<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><path d="M14 2v6h6M8 13h8M8 17h8"/>',
+  reset: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  scale: '<path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1ZM2 16l3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1ZM7 21h10M12 3v18M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>',
+  trophy: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+  shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
+  send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+  home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>'
+};
+const ic = (n, sz = 18) => '<svg class="ic" width="' + sz + '" height="' + sz + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IC[n] + '</svg>';
 const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }
@@ -17,7 +40,7 @@ let CUR = LS.get('sd_cur', '__home');
 let VIEW = LS.get('sd_view', innerWidth < 700 ? 'list' : 'tree');
 let Z = +LS.get('sd_zoom', 0) || (innerWidth < 600 ? .8 : 1);
 let PREFS = Object.assign({ sound: true, sys: false }, LS.get('sd_prefs', {}));
-let THEME = LS.get('sd_theme', 'dark');
+let THEME = LS.get('sd_theme', (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light');
 document.documentElement.dataset.theme = THEME;
 let SEEN = LS.get('sd_seen', null);
 let READ = LS.get('sd_read', null);
@@ -181,7 +204,7 @@ function champNotes(g, g0, c) {
     const pa = a.P.pools[ctxKey(c)].B.champ, pb = b.P.pools[ctxKey(c)].B.champ;
     if (pb && pb !== pa) notes.push({ kind: 'pool', text: M.pName(ctxKey(c)) + ' winner: ' + pb });
   }
-  if (b.champ && b.champ !== a.champ) notes.push({ kind: 'champ', text: '🏆 ' + b.champ + ' won ' + g.name + '!' + (b.ru ? ' Runner-up: ' + b.ru + '.' : '') });
+  if (b.champ && b.champ !== a.champ) notes.push({ kind: 'champ', text: b.champ + ' won ' + g.name + '!' + (b.ru ? ' Runner-up: ' + b.ru + '.' : '') });
   return notes;
 }
 
@@ -242,7 +265,7 @@ function openPick(kind, c, r) {
     openDlg('<h3>' + title + '</h3><p class="note">' + (kind === 'by' ? 'The bye can be chosen when all entrants of this round are known — finish the previous round first.' : 'Finish at least one match of the previous round first.') + '</p><button class="btn alt" data-d="close">Close</button>', () => { });
     return;
   }
-  openDlg('<h3>' + title + '</h3><p class="note">' + esc(note) + '</p><div class="list">' + items.map((n, i) => '<button data-d="pick" data-i="' + i + '">' + esc(n) + '</button>').join('') + '</div><div class="row"><button class="btn gold" data-d="rnd">🎲 Random draw</button><button class="btn alt" data-d="close">Cancel</button></div>', e => {
+  openDlg('<h3>' + title + '</h3><p class="note">' + esc(note) + '</p><div class="list">' + items.map((n, i) => '<button data-d="pick" data-i="' + i + '">' + esc(n) + '</button>').join('') + '</div><div class="row"><button class="btn gold" data-d="rnd">' + ic('shuffle', 16) + 'Random draw</button><button class="btn alt" data-d="close">Cancel</button></div>', e => {
     const b = e.target.closest('[data-d]'); if (!b) return;
     if (b.dataset.d === 'pick') { $('dlg').close(); setPick(kind, c, r, items[+b.dataset.i]); }
     if (b.dataset.d === 'rnd') { $('dlg').close(); setPick(kind, c, r, items[Math.floor(Math.random() * items.length)]); }
@@ -264,7 +287,7 @@ $('dlg').addEventListener('close', () => { dlgHandler = null; if (dirtyRender) r
 
 /* ---------------- layout (shared by SVG tree and vector PDF) ---------------- */
 const PAL = { line: '#2a3830', box: '#ffffff', ink: '#13201a', mute: '#5b6a62', win: '#fff1bf', gold: '#f5b700', faint: '#b9c2bd', champ: '#1b1500', green: '#0e6b3a', white: '#ffffff' };
-const VAR = { line: 'var(--line)', box: 'var(--box)', ink: 'var(--ink)', mute: 'var(--mute)', win: 'var(--win)', gold: 'var(--gold)', faint: 'var(--faint)', champ: '#1b1500', green: 'var(--field)', white: 'var(--box)' };
+const VAR = { line: 'var(--line2)', box: 'var(--surface)', ink: 'var(--ink)', mute: 'var(--mute)', win: 'var(--tint)', gold: 'var(--accent)', faint: 'var(--faint)', champ: 'var(--on-accent)', green: 'var(--accent)', white: 'var(--box)' };
 function layout(g, B, exp, ed) {
   const U = 44, W = 176, G = 40, BH = 34, R = B.R;
   const pod = M.podium(g, B);
@@ -338,11 +361,11 @@ function toSvg(L, c) {
   for (const b of L.it) {
     if (b.t === 'text') { o += `<text x="${b.x}" y="${b.y}" font-size="${b.size}" font-weight="${b.bold ? 700 : 400}" fill="${C[b.color]}" text-anchor="${b.anchor}">${esc(b.str)}</text>`; continue; }
     const attrs = b.hit ? ' class="hit" tabindex="0" role="button" data-c="' + esc(c == null ? '' : c) + '" ' + Object.entries(b.hit).map(([k, v]) => 'data-' + (k === 'act' ? 'act' : k) + '="' + esc(v) + '"').join(' ') + ' aria-label="' + esc(b.txt || b.tag || '') + '"' : '';
-    o += `<g${attrs}><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="7" fill="${C[b.fill]}" stroke="${C[b.stroke]}" stroke-width="1.5"${b.dash ? ' stroke-dasharray="4 3"' : ''}/>`;
-    if (b.txt) o += `<text x="${b.x + 11}" y="${b.y + 22}" font-size="14" font-weight="${b.fw}" fill="${C[b.tc]}"${b.italic ? ' font-style="italic"' : ''}${b.strike ? ' text-decoration="line-through"' : ''}>${esc(cut(b.txt, b.tag ? 15 : 22))}</text>`;
+    o += `<g${attrs}><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="8" fill="${C[b.fill]}" stroke="${C[b.stroke]}" stroke-width="1.5"${b.dash ? ' stroke-dasharray="4 3"' : ''}/>`;
+    if (b.txt) o += `<text x="${b.x + 11}" y="${b.y + 22}" font-size="13" font-weight="${b.fw >= 700 ? 650 : b.fw >= 600 ? 550 : 450}" fill="${C[b.tc]}"${b.italic ? ' font-style="italic"' : ''}${b.strike ? ' text-decoration="line-through"' : ''}>${esc(cut(b.txt, b.tag ? 14 : 21))}</text>`;
     if (b.tag && b.llEdit == null && b.txt && b.tag !== b.txt) o += `<text x="${b.x + b.w - 8}" y="${b.y + 21}" font-size="10" font-weight="700" fill="${C.mute}" text-anchor="end">${b.tag === 'Lucky loser' ? 'LL' : esc(b.tag)}</text>`;
     o += '</g>';
-    if (b.llEdit != null) o += `<g class="hit" tabindex="0" role="button" aria-label="Change lucky loser" data-act="ll" data-c="${esc(c == null ? '' : c)}" data-r="${b.llEdit}"><rect x="${b.x + b.w - 46}" y="${b.y + 6}" width="40" height="22" rx="5" fill="${C.faint}" fill-opacity=".35" stroke="${C.line}" stroke-width="1"/><text x="${b.x + b.w - 26}" y="${b.y + 21}" font-size="10" font-weight="700" fill="${C.ink}" text-anchor="middle">LL ▾</text></g>`;
+    if (b.llEdit != null) o += `<g class="hit" tabindex="0" role="button" aria-label="Change lucky loser" data-act="ll" data-c="${esc(c == null ? '' : c)}" data-r="${b.llEdit}"><rect x="${b.x + b.w - 46}" y="${b.y + 6}" width="40" height="22" rx="5" fill="${C.faint}" fill-opacity=".35" stroke="${C.line}" stroke-width="1"/><text x="${b.x + b.w - 26}" y="${b.y + 21}" font-size="10" font-weight="700" fill="${C.ink}" text-anchor="middle">LL</text></g>`;
   }
   const p = L.seg.map(s => `M${s[0]} ${s[1]}L${s[2]} ${s[3]}`).join('');
   return `<svg class="tree" role="img" aria-label="Bracket" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${L.w} ${L.h}" width="${L.w * Z}" height="${L.h * Z}"><path d="${p}" fill="none" stroke="${C.line}" stroke-width="1.5"/>${o}</svg>`;
@@ -390,18 +413,17 @@ function renderAll() {
 }
 function renderHead() {
   const admin = isAdmin();
-  if (!(document.activeElement && document.activeElement.id === 'ev' && admin)) $('evwrap').innerHTML = '<span class="evk">Live scoreboard</span>' + (admin ? '<input id="ev" aria-label="Event name" value="' + esc(S.ev) + '">' : '<h1>' + esc(S.ev) + '</h1>');
+  if (!(document.activeElement && document.activeElement.id === 'ev' && admin)) $('evwrap').innerHTML = admin ? '<input id="ev" aria-label="Event name" value="' + esc(S.ev) + '">' : '<h1>' + esc(S.ev) + '</h1>';
   document.title = (unreadCount() ? '(' + unreadCount() + ') ' : '') + S.ev;
   const n = unreadCount(); $('bdg').hidden = !n; $('bdg').textContent = n > 99 ? '99+' : n;
-  let role;
-  if (admin) role = '<b>Admin</b> — you can edit every game. <button class="lnk" data-act="signout">Sign out</button>';
-  else if (S.me.role === 'head') role = 'You are the head of <b>' + esc((game(S.me.gid) || {}).name || 'a game') + '</b> — you can update only that game; everyone else gets notified. <button class="lnk" data-act="signout">Sign out</button>';
-  else role = 'View only. Game head or admin? <button class="lnk" data-act="code">Enter your code</button>';
-  $('role').innerHTML = role;
-  $('tabs').innerHTML = '<button role="tab" data-act="tab" data-id="__home" aria-selected="' + (CUR === '__home') + '">🏠 Overview</button>' + S.games.map(g => {
+  $('bellic').innerHTML = ic('bell', 20);
+  $('theme').innerHTML = ic(THEME === 'dark' ? 'sun' : 'moon', 20);
+  $('role').innerHTML = ic('user', 20) + (S.me.role !== 'viewer' ? '<span class="pip"></span>' : '');
+  $('role').title = S.me.role === 'admin' ? 'Signed in as admin' : S.me.role === 'head' ? 'Signed in as game head' : 'Sign in';
+  $('tabs').innerHTML = '<button role="tab" data-act="tab" data-id="__home" aria-selected="' + (CUR === '__home') + '">' + ic('grid', 16) + 'Overview</button>' + S.games.map(g => {
     const dot = g.id !== CUR && SEEN && SEEN[g.id] != null && g.v > SEEN[g.id];
-    return '<button role="tab" data-act="tab" data-id="' + esc(g.id) + '" aria-selected="' + (g.id === CUR) + '">' + esc(g.name) + (S.me.gid === g.id ? ' ★' : '') + (dot ? '<span class="nd"></span>' : '') + '</button>';
-  }).join('') + (admin ? '<button class="add" data-act="newgame">+ New game</button><button role="tab" data-act="tab" data-id="__admin" aria-selected="' + (CUR === '__admin') + '">⚙ Admin</button>' : '');
+    return '<button role="tab" data-act="tab" data-id="' + esc(g.id) + '" aria-selected="' + (g.id === CUR) + '">' + esc(g.name) + (S.me.gid === g.id ? ' <span class="note" style="margin:0">(yours)</span>' : '') + (dot ? '<span class="nd"></span>' : '') + '</button>';
+  }).join('') + (admin ? '<button class="add" data-act="newgame">' + ic('plus', 16) + 'New game</button><button role="tab" data-act="tab" data-id="__admin" aria-selected="' + (CUR === '__admin') + '">' + ic('shield', 16) + 'Admin</button>' : '');
   const sel = $('tabs').querySelector('[aria-selected=true]');
   if (sel && !$('tabs').dataset.once) { $('tabs').dataset.once = 1; sel.scrollIntoView({ inline: 'center', block: 'nearest' }); }
 }
@@ -411,7 +433,7 @@ function oddExplain(g) {
   const n = g.names.length, u = plural(g, 2), odd = n % 2;
   const bits = [];
   const o0 = g.odd0 === 'three' ? 'one match with 3 ' + u + ' (the winner goes through)' : 'one ' + (g.unit || 'team').toLowerCase() + ' gets a bye (skips round 1)';
-  bits.push(odd ? n + ' ' + u + ' is an odd number → round 1: ' + o0 + '.' : n + ' ' + u + ' is even → no bye needed in round 1.');
+  bits.push(odd ? n + ' ' + u + ' is an odd number, so in round 1: ' + o0 + '.' : n + ' ' + u + ' is even, so no bye is needed in round 1.');
   const oN = { ll: 'an extra beaten ' + (g.unit || 'team').toLowerCase() + ' comes back as the lucky loser', bye: 'one ' + (g.unit || 'team').toLowerCase() + ' gets a bye', three: 'one match is played with 3 ' + u }[g.oddN];
   bits.push('Later rounds with an odd number of winners: ' + oN + '.');
   bits.push(g.pick === 'manual' ? 'Bye / lucky loser: the head picks.' : 'Bye / lucky loser: drawn automatically (the head can still change it by tapping).');
@@ -423,28 +445,29 @@ function gameHtml(g) {
   const ed = canEdit(g);
   viewNow = (VIEW === 'set' && !ed) ? 'list' : VIEW;
   const  O = M.overall(g), pr = M.progress(g), n = g.names.length;
+  const stTxt = pr.champ ? '<span class="chip done">' + ic('check', 14) + 'Completed</span>' : pr.done ? '<span class="chip live">Live</span>' : '<span class="chip">Not started</span>';
   let h = '<div class="top"><div style="flex:1 1 300px">' +
     (ed ? '<input id="gname" data-f="name" aria-label="Game name" value="' + esc(g.name) + '" maxlength="40">' : '<h2 class="gtitle">' + esc(g.name) + '</h2>') +
-    '<div class="sub">' + n + ' ' + plural(g, n) + ' · ' + pr.done + '/' + pr.total + ' matches played' + (O.P ? ' · ' + O.P.pools.length + ' pools' : '') + '</div>' +
-    '<div style="margin-top:6px">' + (pr.champ ? '<span class="chip done">✅ Completed</span>' : pr.done ? '<span class="chip live">● Live</span>' : '<span class="chip">Not started</span>') + (ed ? '' : '<span class="chip view">View only</span>') + (g.head ? '<span class="chip">Head: ' + esc(g.head) + '</span>' : '') + '</div></div>' +
-    '<div class="pod">' + M.podium(g, O.B).map(([l, x], i) => '<div class="' + (i ? '' : 'g1') + '"><small>' + ({ Winner: '🥇', Gold: '🥇', 'Runner-up': '🥈', Silver: '🥈', Bronze: '🥉' }[l] || '') + ' ' + esc(l) + '</small><b>' + (x ? esc(x) : '—') + '</b></div>').join('') + '</div></div>';
-  const awardsH = g.awards.length ? '<div class="card"><h3>🏅 Awards</h3><div class="aw" style="margin-top:0">' + g.awards.map((a, i) => '<div><label class="f" for="aw' + i + '">' + esc(a) + '</label>' + (ed ? '<input class="t" id="aw' + i + '" data-f="aw" data-a="' + esc(a) + '" value="' + esc(g.aw[a] || '') + '" placeholder="Enter name" maxlength="60">' : '<b>' + (g.aw[a] ? esc(g.aw[a]) : '—') + '</b>') + '</div>').join('') + '</div></div>' : '';
-  const tabsV = [['list', 'Matches'], ['tree', 'Bracket']].concat(ed ? [['set', '⚙ Settings']] : []);
-  h += '<div class="seg" role="group" aria-label="View">' + tabsV.map(([v, t]) => '<button data-act="view" data-v="' + v + '" aria-pressed="' + (viewNow === v) + '">' + t + '</button>').join('') + '</div>';
+    '<div class="sub">' + n + ' ' + plural(g, n) + ' · ' + pr.done + ' of ' + pr.total + ' matches played' + (O.P ? ' · ' + O.P.pools.length + ' pools' : '') + '</div>' +
+    '<div class="meta">' + stTxt + (g.head ? '<span>Head: ' + esc(g.head) + '</span>' : '') + (ed ? '' : '<span>View only</span>') + '</div></div>' +
+    '<div class="pod">' + M.podium(g, O.B).map(([l, x], i) => '<div class="' + (i ? '' : 'g1') + '"><small><em>' + (i + 1) + '</em>' + esc(l) + '</small><b>' + (x ? esc(x) : '—') + '</b></div>').join('') + '</div></div>';
+  const awardsH = g.awards.length ? '<div class="card"><h3>' + ic('trophy', 18) + 'Awards</h3><div class="aw" style="margin-top:0">' + g.awards.map((a, i) => '<div><label class="f" for="aw' + i + '">' + esc(a) + '</label>' + (ed ? '<input class="t" id="aw' + i + '" data-f="aw" data-a="' + esc(a) + '" value="' + esc(g.aw[a] || '') + '" placeholder="Enter name" maxlength="60">' : '<b>' + (g.aw[a] ? esc(g.aw[a]) : '—') + '</b>') + '</div>').join('') + '</div></div>' : '';
+  const tabsV = [['list', 'Matches'], ['tree', 'Bracket']].concat(ed ? [['set', 'Settings']] : []);
+  h += '<div class="seg" role="group" aria-label="View">' + tabsV.map(([v, t]) => '<button data-act="view" data-v="' + v + '" aria-pressed="' + (viewNow === v) + '">' + (v === 'set' ? ic('sliders', 16) : '') + t + '</button>').join('') + '</div>';
   if (viewNow === 'set') return h + settingsHtml(g);
-  if (viewNow === 'tree') h += '<div class="zoom"><button class="btn alt" data-act="zoom" data-d="-1" aria-label="Zoom out">−</button><button class="btn alt" data-act="zoom" data-d="1" aria-label="Zoom in">+</button></div>';
+  if (viewNow === 'tree') h += '<div class="zoom"><button class="btn alt" data-act="zoom" data-d="-1" aria-label="Zoom out">' + ic('minus', 18) + '</button><button class="btn alt" data-act="zoom" data-d="1" aria-label="Zoom in">' + ic('plus', 18) + '</button></div>';
   // pending bye warnings
   const pend = [];
   if (O.P) { O.P.pools.forEach(p => p.B.pend.forEach(r => pend.push({ c: p.i, r, B: p.B, t: p.title }))); O.P.fB.pend.forEach(r => pend.push({ c: '', r, B: O.P.fB, t: 'Finals' })); }
   else O.B.pend.forEach(r => pend.push({ c: '', r, B: O.B, t: '' }));
   pend.filter(x => x.B.R[x.r].bye.known).forEach(x => {
-    h += '<div class="warn">⚠ ' + (x.t ? esc(x.t) + ' · ' : '') + esc(rname(x.B.R[x.r].slots.length, x.r)) + ': the bye is not chosen yet. ' + (ed ? '<button class="btn sm gold" data-act="by" data-c="' + x.c + '" data-r="' + x.r + '">Choose bye</button>' : 'Waiting for the game head.') + '</div>';
+    h += '<div class="warn"><span>' + (x.t ? esc(x.t) + ' · ' : '') + esc(rname(x.B.R[x.r].slots.length, x.r)) + ': the bye has not been chosen yet.</span>' + (ed ? '<button class="btn sm gold" data-act="by" data-c="' + x.c + '" data-r="' + x.r + '">Choose bye</button>' : '<span class="note" style="margin:0">Waiting for the game head</span>') + '</div>';
   });
   // lucky loser still to be chosen (manual mode) once the previous round is finished
   const llp = [];
   const scanLL = (B, c, t) => B.R.forEach((rd, r) => { if (r > 0 && B.R[r - 1].llSlot && !rd.slots.find(s => s.ll).name && B.R[r - 1].mt.every(m => m.w != null)) llp.push({ c, r, t, B }); });
   if (O.P) { O.P.pools.forEach(p => scanLL(p.B, p.i, p.title)); scanLL(O.P.fB, '', 'Finals'); } else scanLL(O.B, '', '');
-  llp.forEach(x => { h += '<div class="warn">⚠ ' + (x.t ? esc(x.t) + ' · ' : '') + esc(rname(x.B.R[x.r].slots.length, x.r)) + ': choose the lucky loser. ' + (ed ? '<button class="btn sm gold" data-act="ll" data-c="' + x.c + '" data-r="' + x.r + '">Choose lucky loser</button>' : 'Waiting for the game head.') + '</div>'; });
+  llp.forEach(x => { h += '<div class="warn"><span>' + (x.t ? esc(x.t) + ' · ' : '') + esc(rname(x.B.R[x.r].slots.length, x.r)) + ': the lucky loser has not been chosen yet.</span>' + (ed ? '<button class="btn sm gold" data-act="ll" data-c="' + x.c + '" data-r="' + x.r + '">Choose lucky loser</button>' : '<span class="note" style="margin:0">Waiting for the game head</span>') + '</div>'; });
   if (O.P) {
     h += O.P.pools.map(p => {
       const meta = { name: p.title, unit: g.unit, prizes: 1, awards: [], aw: {}, names: p.names };
@@ -475,10 +498,10 @@ function listHtml(meta, B, c, ed) {
         return;
       }
       const key = r + '-' + mi, st = ctxSt(c), sc = st && st.sc ? st.sc[key] : '';
-      o += '<div class="m' + (m.ready ? '' : ' wait') + '"><div class="mt"><span>M' + m.no + (m.gr.length === 3 ? '–' + (m.no + 1) + ' · 3-way' : '') + '</span>' + (m.w != null ? '<span>✓ done</span>' : '') + '</div><div class="sides">' +
+      o += '<div class="m' + (m.ready ? '' : ' wait') + '"><div class="mt"><span>M' + m.no + (m.gr.length === 3 ? '–' + (m.no + 1) + ' · 3-way' : '') + '</span>' + (m.w != null ? '<span class="done">' + ic('check', 14) + 'Done</span>' : '') + '</div><div class="sides">' +
         m.gr.map((si, k) => {
           const s = rd.slots[si], label = s.name || s.ph || 'TBD', cls = m.w != null ? (m.w === k ? ' w' : ' l') : (s.name ? '' : ' ph');
-          return (k ? '<span class="vs">vs</span>' : '') + '<button class="side' + cls + '" ' + (ed && m.ready ? '' : 'disabled ') + 'data-act="win" data-c="' + c + '" data-r="' + r + '" data-m="' + mi + '" data-k="' + k + '"><span>' + esc(label) + '</span>' + (s.ll ? '<i>LL</i>' : '') + (m.w === k ? '<span>🏆</span>' : '') + '</button>';
+          return (k ? '<span class="vs">vs</span>' : '') + '<button class="side' + cls + '" ' + (ed && m.ready ? '' : 'disabled ') + 'data-act="win" data-c="' + c + '" data-r="' + r + '" data-m="' + mi + '" data-k="' + k + '"><span>' + esc(label) + '</span>' + (s.ll ? '<i>LL</i>' : '') + (m.w === k ? ic('check', 18) : '') + '</button>';
         }).join('') + '</div>' +
         (ed && m.ready ? '<input class="score" data-f="score" data-c="' + c + '" data-r="' + r + '" data-m="' + mi + '" placeholder="Score (optional), e.g. 21-15" maxlength="30" value="' + esc(sc || '') + '">' : (sc ? '<div class="scr">Score: ' + esc(sc) + '</div>' : '')) + '</div>';
     });
@@ -486,7 +509,7 @@ function listHtml(meta, B, c, ed) {
   });
   if (B.semi) {
     o += '<div class="rnd"><div class="rh"><h4>3rd place match</h4><span>' + (B.semi.w != null ? '1/1 done' : '0/1 done') + '</span></div><div class="m' + (B.semi.lo[0] && B.semi.lo[1] ? '' : ' wait') + '"><div class="mt"><span>M' + B.semi.no + '</span></div><div class="sides">' +
-      B.semi.lo.map((nm, i) => (i ? '<span class="vs">vs</span>' : '') + '<button class="side' + (B.semi.w != null ? (B.semi.w === i ? ' w' : ' l') : (nm ? '' : ' ph')) + '" ' + (ed && B.semi.lo[0] && B.semi.lo[1] ? '' : 'disabled ') + 'data-act="bz" data-i="' + i + '"><span>' + esc(nm || 'Semi final loser') + '</span>' + (B.semi.w === i ? '<span>🥉</span>' : '') + '</button>').join('') + '</div></div></div>';
+      B.semi.lo.map((nm, i) => (i ? '<span class="vs">vs</span>' : '') + '<button class="side' + (B.semi.w != null ? (B.semi.w === i ? ' w' : ' l') : (nm ? '' : ' ph')) + '" ' + (ed && B.semi.lo[0] && B.semi.lo[1] ? '' : 'disabled ') + 'data-act="bz" data-i="' + i + '"><span>' + esc(nm || 'Semi final loser') + '</span>' + (B.semi.w === i ? ic('check', 18) : '') + '</button>').join('') + '</div></div></div>';
   }
   return o + '</div>';
 }
@@ -494,34 +517,34 @@ function ctxSt(c) { const g = curGame(); if (!g) return null; return ctxKey(c) =
 
 function settingsHtml(g) {
   const admin = isAdmin();
-  const card = (icon, title, desc, body) => '<section class="card"><h3>' + icon + ' ' + title + '</h3>' + (desc ? '<p class="note">' + desc + '</p>' : '') + body + '</section>';
+  const card = (icon, title, desc, body) => '<section class="card"><h3>' + ic(icon, 18) + title + '</h3>' + (desc ? '<p class="note">' + desc + '</p>' : '') + body + '</section>';
   const sel = (f, cur, opts) => '<select class="t" data-f="' + f + '">' + opts.map(([v, t]) => '<option value="' + v + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select>';
   const customPool = g.poolPattern || ![0, 4, 8, 16].includes(g.poolSize || 0);
   let h = '<p class="note" style="margin-top:14px">Everything you change here is saved automatically and the other heads are notified.</p>';
-  h += card('👥', 'Players / teams', 'Type one name per line, or upload an Excel/CSV. Saving a new list or shuffling clears the results.',
+  h += card('users', 'Players / teams', 'Type one name per line, or upload an Excel/CSV. Saving a new list or shuffling clears the results.',
     '<label class="f" for="names">Names (' + g.names.length + ' now)</label><textarea id="names" aria-label="Names">' + esc(g.names.join('\n')) + '</textarea>' +
-    '<div class="row" style="margin-top:10px"><button class="btn" data-act="savenames">Save list</button><button class="btn alt" data-act="upload">Excel / CSV upload</button><button class="btn gold" data-act="shuffle">🎲 Lottery (shuffle)</button></div><input type="file" id="file" accept=".csv,.txt,.xlsx,.xls" hidden>');
-  h += card('⚖', 'Odd number of players?', 'Decide who gets a bye and who gets a lucky loser spot.',
+    '<div class="row" style="margin-top:10px"><button class="btn" data-act="savenames">Save list</button><button class="btn alt" data-act="upload">' + ic('upload', 16) + 'Excel / CSV upload</button><button class="btn gold" data-act="shuffle">' + ic('shuffle', 16) + 'Lottery (shuffle)</button></div><input type="file" id="file" accept=".csv,.txt,.xlsx,.xls" hidden>');
+  h += card('scale', 'Odd number of players?', 'Decide who gets a bye and who gets a lucky loser spot.',
     '<div class="grid2"><div><label class="f">If round 1 has an odd number</label>' + sel('odd0', g.odd0, [['bye', 'Give one a BYE'], ['three', 'Play one 3-way match']]) + '</div>' +
     '<div><label class="f">If a later round has an odd number</label>' + sel('oddN', g.oddN, [['ll', 'Add a LUCKY LOSER'], ['bye', 'Give one a BYE'], ['three', 'Play one 3-way match']]) + '</div>' +
     '<div><label class="f">Who gets the bye / lucky loser?</label>' + sel('pick', g.pick, [['random', 'Automatic random draw'], ['manual', 'I will pick myself']]) + '</div></div>' +
     '<div class="expl"><b>Right now:</b> ' + esc(oddExplain(g)) + '</div><p class="note">You can change a bye / lucky loser later by tapping it in the Matches or Bracket tab. Changing the first two options clears results.</p>');
-  h += card('🏟', 'Format: pools &amp; courts', 'Split many players into pools that play at the same time on different courts, then a finals.',
+  h += card('grid', 'Format: pools &amp; courts', 'Split many players into pools that play at the same time on different courts, then a finals.',
     '<div class="grid2"><div><label class="f">Format</label>' + sel('poolsz', customPool ? 'custom' : (g.poolSize || 0), [[0, 'Straight bracket'], [4, 'Pools of 4'], [8, 'Pools of 8'], [16, 'Pools of 16'], ['custom', 'Custom…']]) + '</div></div>' +
     (g.poolSize || g.poolPattern ? '<div class="grid2"><div><label class="f">Pool size</label><input class="t" type="number" min="2" max="128" data-f="cpoolsz" value="' + (g.poolSize || 8) + '"></div><div><label class="f">Courts</label><input class="t" type="number" min="1" max="32" data-f="courts" value="' + g.courts + '"></div><div><label class="f">Custom sizes (e.g. 10,10,11)</label><input class="t" type="text" data-f="cpat" value="' + esc(g.poolPattern) + '" placeholder="Auto"></div></div>' : '') +
     '<p class="note">Changing the format clears the results.</p>');
-  h += card('🏅', 'Prizes &amp; names', '',
+  h += card('trophy', 'Prizes &amp; names', '',
     '<div class="grid2"><div><label class="f">What are the entries called? (Team / Player …)</label><input class="t" data-f="unit" list="units" value="' + esc(g.unit) + '" maxlength="20"><datalist id="units"><option>Team<option>Player<option>Pair<option>House<option>Class</datalist></div>' +
     '<div><label class="f">Prizes</label>' + sel('prizes', g.prizes, [[1, '1 · Winner'], [2, '2 · Winner + Runner-up'], [3, '3 · Gold, Silver, Bronze']]) + '</div>' +
     '<div><label class="f">Extra awards (comma separated)</label><input class="t" data-f="awards" value="' + esc(g.awards.join(', ')) + '" placeholder="Best Batsman, Best Bowler"></div></div>');
-  h += card('📄', 'Print &amp; reset', '',
-    '<div class="row"><button class="btn gold" data-act="pdf1">PDF of this game</button><button class="btn alt" data-act="pdfall">PDF of all games</button><button class="btn alt" data-act="reset">Clear all results</button></div>');
+  h += card('file', 'Print &amp; reset', '',
+    '<div class="row"><button class="btn gold" data-act="pdf1">' + ic('file', 16) + 'PDF of this game</button><button class="btn alt" data-act="pdfall">PDF of all games</button><button class="btn alt" data-act="reset">' + ic('reset', 16) + 'Clear all results</button></div>');
   if (admin) {
     const link = location.origin + '/?k=' + g.key;
-    h += card('🔐', 'Head of this game', 'Only you (admin) can see this.',
+    h += card('shield', 'Head of this game', 'Only you (admin) can see this.',
       '<label class="f">Head name</label><input class="t" data-f="head" value="' + esc(g.head || '') + '" placeholder="Name of the head" maxlength="40">' +
-      '<label class="f">Head link — send it to the head</label><div class="linkbox"><input readonly value="' + esc(link) + '" aria-label="Head link"><button class="btn sm" data-act="copy" data-t="' + esc(link) + '">Copy</button></div>');
-    h += card('🗑', 'Delete game', 'Deleted games go to Admin → Removed games and can be restored.', '<button class="btn red" data-act="delgame">Delete this game</button>');
+      '<label class="f">Head link — send it to the head</label><div class="linkbox"><input readonly value="' + esc(link) + '" aria-label="Head link"><button class="btn sm" data-act="copy" data-t="' + esc(link) + '">' + ic('copy', 15) + 'Copy</button></div>');
+    h += card('trash', 'Delete game', 'Deleted games go to Admin → Removed games and can be restored.', '<button class="btn red" data-act="delgame">' + ic('trash', 16) + 'Delete this game</button>');
   }
   return h;
 }
@@ -531,31 +554,33 @@ function homeHtml() {
   const tot = info.reduce((a, x) => a + x.pr.total, 0), dn = info.reduce((a, x) => a + x.pr.done, 0);
   const comp = info.filter(x => x.pr.champ).length, live = info.filter(x => !x.pr.champ && x.pr.done).length;
   const players = info.reduce((a, x) => a + x.g.names.length, 0);
-  let h = '<div class="stats"><div class="stat"><b>' + S.games.length + '</b><span>Games</span></div><div class="stat"><b>' + live + '</b><span>Live now</span></div><div class="stat"><b>' + comp + '</b><span>Completed</span></div><div class="stat"><b>' + dn + '/' + tot + '</b><span>Matches played</span></div><div class="stat"><b>' + players + '</b><span>Entries</span></div></div>';
-  if (!S.games.length) return h + '<div class="card"><h3>No games yet</h3><p class="note">' + (isAdmin() ? 'Tap “+ New game” above to create the first one.' : 'The organiser has not added any games yet. This page updates by itself.') + '</p></div>';
-  h += '<h3 class="sec">All games</h3><div class="gcards">' + info.map(({ g, pr, o }) => {
+  const stat = (v, l) => '<div class="stat"><b>' + v + '</b><span>' + l + '</span></div>';
+  let h = '<div class="pagehead"><h2>Overview</h2></div><div class="stats">' + stat(S.games.length, 'Games') + stat(live, 'Live now') + stat(comp, 'Completed') + stat(dn + ' / ' + tot, 'Matches played') + stat(players, 'Entries') + '</div>';
+  if (!S.games.length) return h + '<div class="card"><h3>No games yet</h3><p class="note">' + (isAdmin() ? 'Use “New game” in the tab bar to create the first one.' : 'The organiser has not added any games yet. This page updates by itself.') + '</p></div>';
+  h += '<div class="sec">Games</div><div class="gcards">' + info.map(({ g, pr, o }) => {
     const pct = pr.total ? Math.round(pr.done * 100 / pr.total) : 0;
-    const st = pr.champ ? ['done', 'Completed'] : pr.done ? ['live', 'Live'] : ['new', 'Not started'];
+    const st = pr.champ ? '<span class="st done">' + ic('check', 14) + 'Completed</span>' : pr.done ? '<span class="st live">Live</span>' : '<span class="st new">Not started</span>';
     const dot = SEEN && SEEN[g.id] != null && g.v > SEEN[g.id];
-    const pod = pr.champ ? '🥇 ' + esc(o.champ) + (o.ru ? '<span>🥈 ' + esc(o.ru) + (o.third ? ' · 🥉 ' + esc(o.third) : '') + '</span>' : '') : '<span>Winner not decided yet</span>';
-    return '<button class="gcard" data-act="tab" data-id="' + esc(g.id) + '">' + (dot ? '<i class="nd2"></i>' : '') + '<div class="gc-top"><h4>' + esc(g.name) + '</h4><span class="st ' + st[0] + '">' + st[1] + '</span></div><div class="gc-meta">' + g.names.length + ' ' + plural(g, g.names.length) + (g.head ? ' · Head: ' + esc(g.head) : '') + '</div><div class="bar"><i style="width:' + pct + '%"></i></div><div class="gc-prog">' + pr.done + '/' + pr.total + ' matches · ' + pct + '%</div><div class="gc-pod">' + pod + '</div></button>';
+    const rk = (n, v) => v ? '<div class="rk' + (n === 1 ? ' r1' : '') + '"><em>' + n + '</em>' + esc(v) + '</div>' : '';
+    const pod = pr.champ ? rk(1, o.champ) + (g.prizes >= 2 ? rk(2, o.ru) : '') + (g.prizes >= 3 ? rk(3, o.third) : '') : '<span class="none">Winner not decided yet</span>';
+    return '<button class="gcard" data-act="tab" data-id="' + esc(g.id) + '">' + (dot ? '<i class="nd2"></i>' : '') + '<div class="gc-top"><h4>' + esc(g.name) + '</h4>' + st + '</div><div class="gc-meta">' + g.names.length + ' ' + plural(g, g.names.length) + (g.head ? ' · ' + esc(g.head) : '') + '</div><div class="bar"><i style="width:' + pct + '%"></i></div><div class="gc-prog"><span>' + pr.done + ' of ' + pr.total + ' matches</span><span>' + pct + '%</span></div><div class="gc-pod">' + pod + '</div></button>';
   }).join('') + '</div>';
   const recent = S.feed.slice().reverse().slice(0, 10);
-  h += '<h3 class="sec">Latest updates</h3>' + (recent.length ? '<ul class="feed all">' + recent.map(e => '<li data-act="tab" data-id="' + esc(e.gid || '__home') + '"><b>' + esc(e.text) + '</b><small>' + esc(e.g ? e.g + ' · ' : '') + esc(e.by) + ' · ' + ago(e.t) + '</small></li>').join('') + '</ul>' : '<p class="note">No updates yet. Results will show up here live.</p>');
+  h += '<div class="sec">Latest updates</div>' + (recent.length ? '<ul class="feed all">' + recent.map(e => '<li data-act="tab" data-id="' + esc(e.gid || '__home') + '"><b>' + esc(e.text) + '</b><small>' + esc(e.g ? e.g + ' · ' : '') + esc(e.by) + ' · ' + ago(e.t) + '</small></li>').join('') + '</ul>' : '<p class="note">No updates yet. Results will appear here as they are entered.</p>');
   return h;
 }
 
 function adminHtml() {
   const base = location.origin;
   let h = '<button class="btn gold" data-act="newgame" style="width:100%">+ New game</button><div class="card"><h3>Invite game heads</h3><p class="note">Every game has its own private link. Whoever opens it can update only that game, and everyone else gets a live notification. Share the view-only link with everybody else.</p>';
-  h += '<div class="hrow"><b>View-only link (for everyone)</b><div class="linkbox"><input readonly value="' + esc(base + '/') + '"><button class="btn sm" data-act="copy" data-t="' + esc(base + '/') + '">Copy</button></div></div>';
+  h += '<div class="hrow"><b>View-only link (for everyone)</b><div class="linkbox"><input readonly value="' + esc(base + '/') + '"><button class="btn sm" data-act="copy" data-t="' + esc(base + '/') + '">' + ic('copy', 15) + 'Copy</button></div></div>';
   S.games.forEach(g => {
     const link = base + '/?k=' + g.key;
     const wa = 'https://wa.me/?text=' + encodeURIComponent('You are the head of ' + g.name + ' for ' + S.ev + '. Open this link to update scores: ' + link);
-    h += '<div class="hrow"><b>' + esc(g.name) + '</b><input class="t" data-f="headof" data-id="' + esc(g.id) + '" value="' + esc(g.head || '') + '" placeholder="Head name (optional)" maxlength="40"><div class="linkbox"><input readonly value="' + esc(link) + '" aria-label="Link for ' + esc(g.name) + '"><button class="btn sm" data-act="copy" data-t="' + esc(link) + '">Copy</button></div><div class="row"><a class="btn sm alt" style="text-decoration:none;display:inline-flex;align-items:center" href="' + esc(wa) + '" target="_blank" rel="noopener">Send on WhatsApp</a><button class="btn sm alt" data-act="newkey" data-id="' + esc(g.id) + '">New link (old one stops working)</button></div></div>';
+    h += '<div class="hrow"><b>' + esc(g.name) + '</b><input class="t" data-f="headof" data-id="' + esc(g.id) + '" value="' + esc(g.head || '') + '" placeholder="Head name (optional)" maxlength="40"><div class="linkbox"><input readonly value="' + esc(link) + '" aria-label="Link for ' + esc(g.name) + '"><button class="btn sm" data-act="copy" data-t="' + esc(link) + '">' + ic('copy', 15) + 'Copy</button></div><div class="row"><a class="btn sm alt" style="text-decoration:none;display:inline-flex;align-items:center" href="' + esc(wa) + '" target="_blank" rel="noopener">' + ic('send', 15) + 'Send on WhatsApp</a><button class="btn sm alt" data-act="newkey" data-id="' + esc(g.id) + '">New link (old one stops working)</button></div></div>';
   });
   h += '</div>';
-  h += '<div class="card"><h3>Your admin link</h3><p class="note">Keep this private. It lets you edit everything. Open it on your other devices too.</p><div class="linkbox"><input readonly value="' + esc(base + '/?k=' + KEY) + '"><button class="btn sm" data-act="copy" data-t="' + esc(base + '/?k=' + KEY) + '">Copy</button></div></div>';
+  h += '<div class="card"><h3>Your admin link</h3><p class="note">Keep this private. It lets you edit everything. Open it on your other devices too.</p><div class="linkbox"><input readonly value="' + esc(base + '/?k=' + KEY) + '"><button class="btn sm" data-act="copy" data-t="' + esc(base + '/?k=' + KEY) + '">' + ic('copy', 15) + 'Copy</button></div></div>';
   h += '<div class="card"><h3>Removed games</h3>' + (S.trash.length ? S.trash.map(g => '<div class="hrow"><b>' + esc(g.name) + '</b><span class="note">' + g.names.length + ' ' + plural(g, g.names.length) + ' · removed ' + new Date(g.deleted).toLocaleString() + '</span><div class="row"><button class="btn sm" data-act="restore" data-id="' + esc(g.id) + '">Restore</button><button class="btn sm red" data-act="purge" data-id="' + esc(g.id) + '">Delete forever</button></div></div>').join('') : '<p class="note">Nothing here. Deleted games wait here so you can bring them back.</p>') + '</div>';
   return h;
 }
@@ -730,8 +755,17 @@ function newGameDialog() {
     } catch (err) { toast(err.message, { err: true }); }
   });
 }
+function accountDialog() {
+  const r = S.me.role;
+  if (r === 'viewer') return codeDialog();
+  const gm = game(S.me.gid);
+  openDlg('<h3>' + (r === 'admin' ? 'Signed in as admin' : 'Signed in as game head') + '</h3><p class="note">' + (r === 'admin' ? 'You can edit every game, create games and manage head links.' : 'You can update only ' + esc(gm ? gm.name : 'your game') + '. Everyone else is notified when you save a result.') + '</p><div class="row" style="margin-top:12px"><button class="btn alt" data-d="out">Sign out</button><button class="btn" data-d="close">Close</button></div>', e => {
+    if (!e.target.closest('[data-d="out"]')) return;
+    $('dlg').close(); KEY = ''; rawSet('sd_key', ''); toasted = null; loaded = false; CUR = '__home'; LS.set('sd_cur', CUR); refresh();
+  });
+}
 function codeDialog() {
-  openDlg('<h3>Enter your code</h3><p class="note">Paste the link or the code the organiser sent you.</p><input class="t" id="codein" autocapitalize="off" autocomplete="off" placeholder="Link or code"><div class="row" style="margin-top:12px"><button class="btn" data-d="go">Continue</button><button class="btn alt" data-d="close">Cancel</button></div>', async e => {
+  openDlg('<h3>Sign in</h3><p class="note">You are viewing the scoreboard. If you are a game head or the admin, paste the link or code you were sent.</p><input class="t" id="codein" autocapitalize="off" autocomplete="off" placeholder="Link or code"><div class="row" style="margin-top:12px"><button class="btn" data-d="go">Continue</button><button class="btn alt" data-d="close">Cancel</button></div>', async e => {
     if (!e.target.closest('[data-d="go"]')) return;
     let v = $('codein').value.trim();
     const m = v.match(/[?&]k=([^&#\s]+)/); if (m) v = decodeURIComponent(m[1]);
@@ -752,9 +786,9 @@ document.addEventListener('click', async e => {
   if (el.tagName === 'A') return;
   if (a === 'tab') { goGame(d.id); return; }
   if (a === 'bell') return openBell();
-  if (a === 'theme') { THEME = THEME === 'dark' ? 'light' : 'dark'; LS.set('sd_theme', THEME); document.documentElement.dataset.theme = THEME; return; }
+  if (a === 'theme') { THEME = THEME === 'dark' ? 'light' : 'dark'; LS.set('sd_theme', THEME); document.documentElement.dataset.theme = THEME; renderHead(); return; }
   if (a === 'newgame') return newGameDialog();
-  if (a === 'code') return codeDialog();
+  if (a === 'account') return accountDialog();
   if (a === 'signout') { if (confirm('Sign out on this device?')) { KEY = ''; rawSet('sd_key', ''); toasted = null; loaded = false; CUR = ''; await refresh(); } return; }
   if (a === 'view') { VIEW = d.v; LS.set('sd_view', VIEW); renderAll(); return; }
   if (a === 'zoom') { Z = Math.max(.5, Math.min(1.6, Math.round((Z + (+d.d) * .1) * 10) / 10)); LS.set('sd_zoom', Z); renderAll(); return; }
