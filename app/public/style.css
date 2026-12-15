@@ -1380,3 +1380,12 @@ dialog .grid2.two{grid-template-columns:1fr 1fr}
 .mmore[open]{display:flex;flex-direction:column;gap:8px}
 .mmore[open] summary{margin-bottom:2px}
 .ready{border-color:var(--accent)}
+
+#tabs:empty{display:none}
+#tabs button.back{border:0;background:transparent;color:var(--ink);font-weight:600;padding:10px 4px;min-height:44px;display:flex;align-items:center;gap:6px;margin:0}
+.mlist{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.mrow{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;width:100%;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);min-height:56px}
+.mrow:hover{border-color:var(--line2)}
+.mrow b{font-weight:650;font-size:15.5px}.mrow span{color:var(--mute);font-size:13.5px}
+.gc-pod{margin-top:2px}
+#pq{margin-bottom:6px}

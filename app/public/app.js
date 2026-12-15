@@ -23,6 +23,7 @@ const IC = {
   trophy: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
   shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
   send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+  back: '<path d="m15 18-6-6 6-6"/>',
   home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>'
 };
 const ic = (n, sz = 18) => '<svg class="ic" width="' + sz + '" height="' + sz + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IC[n] + '</svg>';
@@ -150,7 +151,6 @@ function applyState(s) {
   if (!loaded) {
     loaded = true;
     if (S.me.role === 'head' && game(S.me.gid) && !new URLSearchParams(location.search).has('keep')) CUR = S.me.gid;
-    if (S.me.role !== 'viewer' && !LS.get('sd_help', 0)) { LS.set('sd_help', 1); setTimeout(helpDialog, 900); }
   }
   if (!(CUR === '__home' || (CUR === '__admin' && isAdmin()) || game(CUR))) CUR = '__home';
   safeRender();
@@ -435,12 +435,7 @@ function renderHead() {
   $('theme').innerHTML = ic(THEME === 'dark' ? 'sun' : 'moon', 20);
   $('role').innerHTML = ic('user', 20) + (S.me.role !== 'viewer' ? '<span class="pip"></span>' : '');
   $('role').title = S.me.role === 'admin' ? 'Signed in as admin' : S.me.role === 'head' ? 'Signed in as game head' : 'Sign in';
-  $('tabs').innerHTML = '<button role="tab" data-act="tab" data-id="__home" aria-selected="' + (CUR === '__home') + '">' + ic('grid', 16) + 'Overview</button>' + S.games.map(g => {
-    const dot = g.id !== CUR && SEEN && SEEN[g.id] != null && g.v > SEEN[g.id];
-    return '<button role="tab" data-act="tab" data-id="' + esc(g.id) + '" aria-selected="' + (g.id === CUR) + '">' + esc(g.name) + (S.me.gid === g.id ? ' <span class="note" style="margin:0">(yours)</span>' : '') + (dot ? '<span class="nd"></span>' : '') + '</button>';
-  }).join('') + (admin ? '<button class="add" data-act="newgame">' + ic('plus', 16) + 'New game</button><button role="tab" data-act="tab" data-id="__admin" aria-selected="' + (CUR === '__admin') + '">' + ic('shield', 16) + 'Admin</button>' : '');
-  const sel = $('tabs').querySelector('[aria-selected=true]');
-  if (sel && !$('tabs').dataset.once) { $('tabs').dataset.once = 1; sel.scrollIntoView({ inline: 'center', block: 'nearest' }); }
+  $('tabs').innerHTML = CUR === '__home' ? '' : '<button class="back" data-act="tab" data-id="__home">' + ic('back', 18) + 'All games</button>';
 }
 const unreadCount = () => READ == null ? 0 : S.feed.filter(e => e.id > READ && e.actor !== S.me.actor).length;
 
@@ -466,13 +461,12 @@ function gameHtml(g) {
   let h = '<div class="top"><div style="flex:1 1 300px">' +
     (ed ? '<input id="gname" data-f="name" aria-label="Game name" value="' + esc(g.name) + '" maxlength="40">' : '<h2 class="gtitle">' + esc(g.name) + '</h2>') +
     '<div class="sub">' + n + ' ' + plural(g, n) + ' · ' + pr.done + ' of ' + pr.total + (g.format === 'time' ? (g.tdir === 'high' ? ' scores entered' : ' times entered') : ' matches played') + (O.P ? ' · ' + O.P.pools.length + ' pools' : '') + '</div>' +
-    '<div class="meta">' + stTxt + (g.head ? '<span>Head: ' + esc(g.head) + '</span>' : '') + (ed ? '' : '<span>View only</span>') + '</div></div>' +
-    '<div class="pod">' + M.podium(g, O.B).map(([l, x], i) => '<div class="' + (i ? '' : 'g1') + '"><small><em>' + (i + 1) + '</em>' + esc(l) + '</small><b>' + (x ? esc(x) : '—') + '</b></div>').join('') + '</div></div>';
+    '<div class="meta">' + stTxt + (g.head ? '<span>Head: ' + esc(g.head) + '</span>' : '') + '</div></div>' +
+    (pr.champ ? '<div class="pod">' + M.podium(g, O.B).map(([l, x], i) => '<div class="' + (i ? '' : 'g1') + '"><small><em>' + (i + 1) + '</em>' + esc(l) + '</small><b>' + (x ? esc(x) : '—') + '</b></div>').join('') + '</div>' : '') + '</div>';
   const awardsH = g.awards.length ? '<div class="card"><h3>' + ic('trophy', 18) + 'Awards</h3><div class="aw" style="margin-top:0">' + g.awards.map((a, i) => '<div><label class="f" for="aw' + i + '">' + esc(a) + '</label>' + (ed ? '<input class="t" id="aw' + i + '" data-f="aw" data-a="' + esc(a) + '" value="' + esc(g.aw[a] || '') + '" placeholder="Enter name" maxlength="60">' : '<b>' + (g.aw[a] ? esc(g.aw[a]) : '—') + '</b>') + '</div>').join('') + '</div></div>' : '';
   if (ed && !M.hasResults(g)) h += readyCard(g);
-  if (g.format === 'time') { h += '<div class="toolbar"><span></span><button class="btn alt sm" data-act="pdf1">' + ic('file', 15) + 'PDF</button></div>' + (ed ? actionsHtml(g) : '') + timeHtml(g, O.T, ed) + awardsH; return h; }
-  h += '<div class="toolbar"><div class="seg" role="group" aria-label="View"><button data-act="view" data-v="list" aria-pressed="' + (viewNow === 'list') + '">Matches</button><button data-act="view" data-v="tree" aria-pressed="' + (viewNow === 'tree') + '">Bracket</button></div><button class="btn alt sm" data-act="pdf1">' + ic('file', 15) + 'PDF</button></div>';
-  if (ed) h += actionsHtml(g);
+  if (g.format === 'time') { h += '<div class="toolbar"><span></span><div class="row">' + (ed ? '<button class="btn sm" data-act="manage">' + ic('sliders', 15) + 'Manage</button>' : '') + '<button class="btn alt sm" data-act="pdf1">' + ic('file', 15) + 'PDF</button></div></div>' + timeHtml(g, O.T, ed) + awardsH; return h; }
+  h += '<div class="toolbar"><div class="seg" role="group" aria-label="View"><button data-act="view" data-v="list" aria-pressed="' + (viewNow === 'list') + '">Matches</button><button data-act="view" data-v="tree" aria-pressed="' + (viewNow === 'tree') + '">Bracket</button></div><div class="row">' + (ed ? '<button class="btn sm" data-act="manage">' + ic('sliders', 15) + 'Manage</button>' : '') + '<button class="btn alt sm" data-act="pdf1">' + ic('file', 15) + 'PDF</button></div></div>';
   if (viewNow === 'tree') h += '<div class="zoom"><button class="btn alt" data-act="zoom" data-d="-1" aria-label="Zoom out">' + ic('minus', 18) + '</button><button class="btn alt" data-act="zoom" data-d="1" aria-label="Zoom in">' + ic('plus', 18) + '</button></div>';
   // pending bye warnings
   const pend = [];
@@ -494,7 +488,7 @@ function gameHtml(g) {
     h += O.P.pools.filter(p => pv === 'all' || pv === p.i).map(p => {
       const meta = { name: p.title, unit: g.unit, prizes: 1, awards: [], aw: {}, names: p.names, members: g.members };
       const cOpts = c => Array.from({ length: O.P.courts }, (_, i) => '<option value="' + (i + 1) + '"' + (i + 1 === c ? ' selected' : '') + '>Court ' + (i + 1) + '</option>').join('');
-      return '<section class="pcard"><div class="phead"><div><h3>' + esc(p.title) + (ed ? ' <select class="pcourt" data-f="pcourt" data-p="' + p.i + '" aria-label="Court for ' + esc(p.title) + '">' + cOpts(p.court) + '</select>' : ' <span class="pbadge">Court ' + p.court + '</span>') + (p.waveCount > 1 ? '<span class="pbadge">Wave ' + p.wave + '</span>' : '') + '</h3><small class="note">' + p.names.length + ' ' + plural(g, p.names.length) + ' · ' + p.B.matches + ' matches</small></div><div class="pwin">Winner: <b>' + (p.B.champ ? esc(p.B.champ) : '—') + '</b></div></div>' + boardHtml(meta, p.B, p.i, ed) + '</section>';
+      return '<section class="pcard"><div class="phead"><div><h3>' + esc(p.title) + (false ? ' <select class="pcourt" data-f="pcourt" data-p="' + p.i + '" aria-label="Court for ' + esc(p.title) + '">' + cOpts(p.court) + '</select>' : ' <span class="pbadge">Court ' + p.court + '</span>') + (p.waveCount > 1 ? '<span class="pbadge">Wave ' + p.wave + '</span>' : '') + '</h3><small class="note">' + p.names.length + ' ' + plural(g, p.names.length) + ' · ' + p.B.matches + ' matches</small></div><div class="pwin">Winner: <b>' + (p.B.champ ? esc(p.B.champ) : '—') + '</b></div></div>' + boardHtml(meta, p.B, p.i, ed) + '</section>';
     }).join('');
     if (pv === 'all' || pv === 'f')     h += '<section class="pcard finals" id="finals-card"><div class="phead"><div><h3>Championship Finals</h3><small class="note">' + O.P.pools.length + ' pool winners · ' + O.P.fB.matches + ' matches</small></div><div class="pwin">Champion: <b>' + (O.P.fB.champ ? esc(O.P.fB.champ) : '—') + '</b></div></div>' + boardHtml(Object.assign({}, g, { names: O.P.fNames }), O.P.fB, '', ed) + '</section>';
   } else h += boardHtml(g, O.B, '', ed);
@@ -566,7 +560,6 @@ function matchCtl(g, rd, m, mi, r, c, ed, st) {
   if (live) o += '<span class="tg live">Playing now</span>';
   if (pp) o += '<span class="tg">Postponed</span>';
   busy.slice(0, 3).forEach(b => { o += '<span class="tg warn">' + esc(b.p) + ' is playing in ' + esc(b.g) + '</span>'; });
-  if (ed) o += '<button class="btn sm alt" data-act="call" ' + at + '>' + (live ? 'Stop' : 'Call to play') + '</button>' + '';
   return o ? '<div class="mctl">' + o + '</div>' : '';
 }
 function actCall(c, r, mi) {
@@ -606,7 +599,7 @@ function listHtml(meta, B, c, ed) {
           const s = rd.slots[si], label = s.name || s.ph || 'TBD', cls = m.w != null ? (m.w === k ? ' w' : ' l') : (s.name ? '' : ' ph');
           return (k ? '<span class="vs">vs</span>' : '') + '<button class="side' + cls + '" ' + (ed && m.ready ? '' : 'disabled ') + 'data-act="win" data-c="' + c + '" data-r="' + r + '" data-m="' + mi + '" data-k="' + k + '"><span>' + esc(label) + ((meta.members && s.name && meta.members[s.name]) ? '<small class="mem">' + esc(meta.members[s.name]) + '</small>' : '') + '</span>' + (s.ll ? '<i>LL</i>' : '') + (m.w === k ? ic('check', 18) : '') + '</button>';
         }).join('') + '</div>' + matchCtl(G, rd, m, mi, r, c, ed, st0) +
-        (ed && m.ready ? '<details class="mmore"><summary>Score / postpone</summary><button class="btn sm alt" data-act="pp" data-c="' + c + '" data-r="' + r + '" data-m="' + mi + '">' + ((st0 && st0.pp && st0.pp[r + '-' + mi]) ? 'Un-postpone this match' : 'Postpone this match') + '</button><input class="score" data-f="score" data-c="' + c + '" data-r="' + r + '" data-m="' + mi + '" placeholder="Score (optional), e.g. 21-15" maxlength="30" value="' + esc(sc || '') + '"></details>' : (sc ? '<div class="scr">Score: ' + esc(sc) + '</div>' : '')) + '</div>';
+        (ed && m.ready ? '<details class="mmore"><summary>More</summary><button class="btn sm alt" data-act="call" data-c="' + c + '" data-r="' + r + '" data-m="' + mi + '">' + ((st0 && st0.live && st0.live[r + '-' + mi]) ? 'Stop (not playing now)' : 'Call to play now') + '</button><button class="btn sm alt" data-act="pp" data-c="' + c + '" data-r="' + r + '" data-m="' + mi + '">' + ((st0 && st0.pp && st0.pp[r + '-' + mi]) ? 'Un-postpone this match' : 'Postpone this match') + '</button><input class="score" data-f="score" data-c="' + c + '" data-r="' + r + '" data-m="' + mi + '" placeholder="Score (optional), e.g. 21-15" maxlength="30" value="' + esc(sc || '') + '"></details>' : (sc ? '<div class="scr">Score: ' + esc(sc) + '</div>' : '')) + '</div>';
     });
     o += '</div>';
   });
@@ -626,41 +619,31 @@ function findPlayer(q) {
   return rows.length ? rows.slice(0, 40).join('') : '<p class="note">No player found.</p>';
 }
 function homeHtml() {
-  const info = S.games.filter(g => DAYV === 'all' || String(g.day || 0) === DAYV).map(g => { const pr = M.progress(g), o = M.overall(g); return { g, pr, o }; });
-  const tot = info.reduce((a, x) => a + x.pr.total, 0), dn = info.reduce((a, x) => a + x.pr.done, 0);
-  const comp = info.filter(x => x.pr.champ).length, live = info.filter(x => !x.pr.champ && x.pr.done).length;
-  const players = info.reduce((a, x) => a + x.g.names.length, 0);
-  const stat = (v, l) => '<div class="stat"><b>' + v + '</b><span>' + l + '</span></div>';
-  let h = '<div class="pagehead"><h2>Overview</h2><button class="btn alt sm" data-act="pdfall">' + ic('file', 15) + 'PDF of all games</button></div><div class="stats">' + stat(S.games.length, 'Games') + stat(live, 'Live now') + stat(comp, 'Completed') + stat(dn + ' / ' + tot, 'Matches played') + stat(players, 'Entries') + '</div>';
-  if (!S.games.length) return h + '<div class="card"><h3>No games yet</h3><p class="note">' + (isAdmin() ? 'Use “New game” in the tab bar to create the first one.' : 'The organiser has not added any games yet. This page updates by itself.') + '</p></div>';
-  const dchip = (v, t) => '<button data-act="dayf" data-v="' + v + '" aria-pressed="' + (DAYV === v) + '">' + t + '</button>';
-  h += '<div class="card"><label class="f" for="pq">Find a player or team member</label><input class="t" id="pq" placeholder="Type a name to see all their games" autocomplete="off"><div id="pres" class="pfl"></div></div>';
-  h += '<div class="chips2" role="group" aria-label="Day">' + dchip('all', 'All days') + dchip('1', 'Day 1') + dchip('2', 'Day 2') + dchip('0', 'Not scheduled') + '</div>';
-  h += '<div class="sec">Games</div><div class="gcards">' + info.map(({ g, pr, o }) => {
+  const info = S.games.map(g => ({ g, pr: M.progress(g), o: M.overall(g) }));
+  let h = '<div class="pagehead"><h2>Games</h2>' + (isAdmin() ? '<div class="row"><button class="btn sm" data-act="newgame">' + ic('plus', 15) + 'New game</button><button class="btn alt sm" data-act="tab" data-id="__admin">' + ic('send', 15) + 'Share links</button></div>' : '') + '</div>';
+  if (!S.games.length) return h + '<div class="card"><h3>No games yet</h3><p class="note">' + (isAdmin() ? 'Tap “Share links” and add your games with “Import games from file”, or tap “New game”.' : 'The organiser has not added any games yet. This page updates by itself.') + '</p></div>';
+  h += '<input class="t" id="pq" placeholder="Search a player to see their games" autocomplete="off" aria-label="Search a player"><div id="pres" class="pfl"></div>';
+  const card = ({ g, pr, o }) => {
     const pct = pr.total ? Math.round(pr.done * 100 / pr.total) : 0;
-    const st = pr.champ ? '<span class="st done">' + ic('check', 14) + 'Completed</span>' : pr.done ? '<span class="st live">Live</span>' : '<span class="st new">Not started</span>';
+    const st = pr.champ ? '<span class="st done">' + ic('check', 14) + 'Finished</span>' : pr.done ? '<span class="st live">Playing</span>' : '';
     const dot = SEEN && SEEN[g.id] != null && g.v > SEEN[g.id];
-    const rk = (n, v) => v ? '<div class="rk' + (n === 1 ? ' r1' : '') + '"><em>' + n + '</em>' + esc(v) + '</div>' : '';
-    const pod = pr.champ ? rk(1, o.champ) + (g.prizes >= 2 ? rk(2, o.ru) : '') + (g.prizes >= 3 ? rk(3, o.third) : '') : '<span class="none">Winner not decided yet</span>';
-    return '<button class="gcard" data-act="tab" data-id="' + esc(g.id) + '">' + (dot ? '<i class="nd2"></i>' : '') + '<div class="gc-top"><h4>' + esc(g.name) + '</h4>' + st + '</div><div class="gc-meta">' + (g.day ? 'Day ' + g.day + ' · ' : '') + g.names.length + ' ' + plural(g, g.names.length) + (g.head ? ' · ' + esc(g.head) : '') + '</div><div class="bar"><i style="width:' + pct + '%"></i></div><div class="gc-prog"><span>' + pr.done + ' of ' + pr.total + ' matches</span><span>' + pct + '%</span></div><div class="gc-pod">' + pod + '</div></button>';
-  }).join('') + '</div>';
-  const recent = S.feed.slice().reverse().slice(0, 10);
-  h += '<div class="sec">Latest updates</div>' + (recent.length ? '<ul class="feed all">' + recent.map(e => '<li data-act="tab" data-id="' + esc(e.gid || '__home') + '"><b>' + esc(e.text) + '</b><small>' + esc(e.g ? e.g + ' · ' : '') + esc(e.by) + ' · ' + ago(e.t) + '</small></li>').join('') + '</ul>' : '<p class="note">No updates yet. Results will appear here as they are entered.</p>');
+    return '<button class="gcard" data-act="tab" data-id="' + esc(g.id) + '">' + (dot ? '<i class="nd2"></i>' : '') + '<div class="gc-top"><h4>' + esc(g.name) + '</h4>' + st + '</div><div class="gc-meta">' + (g.day ? 'Day ' + g.day + ' · ' : '') + g.names.length + ' ' + plural(g, g.names.length) + (pr.total ? ' · ' + pr.done + ' of ' + pr.total + (g.format === 'time' ? ' entered' : ' matches') : '') + '</div>' + (pr.done && !pr.champ ? '<div class="bar"><i style="width:' + pct + '%"></i></div>' : '') + (pr.champ ? '<div class="gc-pod"><div class="rk r1"><em>1</em>' + esc(o.champ || '') + '</div></div>' : '') + '</button>';
+  };
+  const grp = (t, a) => a.length ? '<div class="sec">' + t + '</div><div class="gcards">' + a.map(card).join('') + '</div>' : '';
+  h += grp('Playing now', info.filter(x => !x.pr.champ && x.pr.done)) + grp('Not started', info.filter(x => !x.pr.champ && !x.pr.done)) + grp('Finished', info.filter(x => x.pr.champ));
   return h;
 }
 
 function adminHtml() {
   const base = location.origin;
-  let h = '<div class="card"><h3>Start here</h3><ol class="steps"><li><b>1. Add the games.</b> Import the ready-made list, or use “New game”.<div class="row" style="margin-top:8px"><button class="btn" data-act="import">' + ic('upload', 16) + 'Import games from file</button><button class="btn alt" data-act="newgame">+ New game</button></div><input type="file" id="imp-file" accept=".json" hidden></li><li><b>2. Send each head their link</b> (below). Each head can change only their own game.</li><li><b>3. Share the view-only link</b> with everyone else.</li></ol></div><div class="card"><h3>Invite game heads</h3><p class="note">Every game has its own private link. Whoever opens it can update only that game, and everyone else gets a live notification. Share the view-only link with everybody else.</p>';
-  h += '<div class="hrow"><b>View-only link (for everyone)</b><div class="linkbox"><input readonly value="' + esc(base + '/') + '"><button class="btn sm" data-act="copy" data-t="' + esc(base + '/') + '">' + ic('copy', 15) + 'Copy</button></div></div>';
-  S.games.forEach(g => {
-    const link = base + '/?k=' + g.key;
-    const wa = 'https://wa.me/?text=' + encodeURIComponent('You are the head of ' + g.name + ' for ' + S.ev + '. Open this link to update scores: ' + link);
-    h += '<div class="hrow"><b>' + esc(g.name) + '</b><input class="t" data-f="headof" data-id="' + esc(g.id) + '" value="' + esc(g.head || '') + '" placeholder="Head name (optional)" maxlength="40"><div class="linkbox"><input readonly value="' + esc(link) + '" aria-label="Link for ' + esc(g.name) + '"><button class="btn sm" data-act="copy" data-t="' + esc(link) + '">' + ic('copy', 15) + 'Copy</button></div><div class="row"><a class="btn sm alt" style="text-decoration:none;display:inline-flex;align-items:center" href="' + esc(wa) + '" target="_blank" rel="noopener">' + ic('send', 15) + 'Send on WhatsApp</a><button class="btn sm alt" data-act="newkey" data-id="' + esc(g.id) + '">New link (old one stops working)</button></div></div>';
-  });
-  h += '</div>';
-  h += '<div class="card"><h3>Your admin link</h3><p class="note">Keep this private. It lets you edit everything. Open it on your other devices too.</p><div class="linkbox"><input readonly value="' + esc(base + '/?k=' + KEY) + '"><button class="btn sm" data-act="copy" data-t="' + esc(base + '/?k=' + KEY) + '">' + ic('copy', 15) + 'Copy</button></div></div>';
-  h += '<div class="card"><h3>Removed games</h3>' + (S.trash.length ? S.trash.map(g => '<div class="hrow"><b>' + esc(g.name) + '</b><span class="note">' + g.names.length + ' ' + plural(g, g.names.length) + ' · removed ' + new Date(g.deleted).toLocaleString() + '</span><div class="row"><button class="btn sm" data-act="restore" data-id="' + esc(g.id) + '">Restore</button><button class="btn sm red" data-act="purge" data-id="' + esc(g.id) + '">Delete forever</button></div></div>').join('') : '<p class="note">Nothing here. Deleted games wait here so you can bring them back.</p>') + '</div>';
+  const wa = (t, l) => 'https://wa.me/?text=' + encodeURIComponent(t + l);
+  const lrow = (title, sub, link, msg, extra) => '<div class="hrow"><b>' + esc(title) + '</b>' + (sub ? '<span class="note" style="margin:0">' + sub + '</span>' : '') + '<div class="row"><button class="btn sm" data-act="copy" data-t="' + esc(link) + '">' + ic('copy', 15) + 'Copy link</button><a class="btn sm alt" style="text-decoration:none;display:inline-flex;align-items:center" href="' + esc(wa(msg, link)) + '" target="_blank" rel="noopener">' + ic('send', 15) + 'WhatsApp</a>' + (extra || '') + '</div></div>';
+  let h = '<div class="pagehead"><h2>Share links</h2></div>';
+  h += '<div class="card"><h3>Add games</h3><div class="row"><button class="btn" data-act="import">' + ic('upload', 16) + 'Import games from file</button><button class="btn alt" data-act="newgame">' + ic('plus', 16) + 'New game</button><button class="btn alt" data-act="pdfall">' + ic('file', 16) + 'PDF of all games</button></div><input type="file" id="imp-file" accept=".json" hidden></div>';
+  h += '<div class="card"><h3>1. Everyone (view only)</h3>' + lrow('Scoreboard link', 'Anyone with this link can watch. No one can change anything.', base + '/', 'Live scores for ' + S.ev + ': ') + '</div>';
+  h += '<div class="card"><h3>2. Game heads</h3><p class="note">Send each head their own link. They can change only their own game.</p>' + S.games.map(g => lrow(g.name, g.head ? esc(g.head) : '', base + '/?k=' + g.key, 'You are the head of ' + g.name + ' for ' + S.ev + '. Open this link to update scores: ', '<button class="btn sm alt" data-act="newkey" data-id="' + esc(g.id) + '">Reset link</button>')).join('') + '</div>';
+  h += '<div class="card"><h3>3. Your admin link</h3><p class="note">Private. It lets you edit everything. Open it on your other devices.</p><div class="row"><button class="btn sm" data-act="copy" data-t="' + esc(base + '/?k=' + KEY) + '">' + ic('copy', 15) + 'Copy admin link</button></div></div>';
+  if (S.trash.length) h += '<div class="card"><h3>Removed games</h3>' + S.trash.map(g => '<div class="hrow"><b>' + esc(g.name) + '</b><div class="row"><button class="btn sm" data-act="restore" data-id="' + esc(g.id) + '">Restore</button><button class="btn sm red" data-act="purge" data-id="' + esc(g.id) + '">Delete forever</button></div></div>').join('') + '</div>';
   return h;
 }
 
@@ -773,7 +756,12 @@ function setField(el) {
 
 /* ---------------- quick-action dialogs (no settings page, no scrolling) ---------------- */
 const abtn = (act, icon, label) => '<button class="abtn" data-act="' + act + '">' + ic(icon, 20) + '<span>' + label + '</span></button>';
-const actionsHtml = g => '<div class="actions">' + abtn('dPlayers', 'users', 'Players') + (g && g.format === 'time' ? '' : abtn('shuffle', 'shuffle', 'Shuffle')) + abtn('dFormat', 'grid', 'How it’s played') + abtn('dMore', 'sliders', 'Other') + '</div>';
+const actionsHtml = g => '';
+function manageDialog() {
+  const g = curGame(); if (!g || !canEdit(g)) return;
+  const row = (a, t, d) => '<button class="mrow" data-act="' + a + '"><b>' + t + '</b><span>' + d + '</span></button>';
+  openDlg('<h3>Manage ' + esc(g.name) + '</h3><div class="mlist">' + row('dPlayers', 'Players', 'Add, remove or rename. Upload a list. Make teams.') + (g.format === 'time' ? '' : row('shuffle', 'Shuffle the draw', 'Mix who plays whom.')) + row('dFormat', 'How it’s played', 'Knockout, groups, time ranking, pools, byes.') + row('dMore', 'Other settings', 'Day, prizes, awards, head, clear results, delete.') + '</div><button class="btn alt" data-d="close">Close</button>', () => {});
+}
 const selOpts = (cur, opts) => opts.map(([v, t]) => '<option value="' + v + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + esc(t) + '</option>').join('');
 
 function playersDialog() {
@@ -1035,6 +1023,7 @@ document.addEventListener('click', async e => {
   if (a === 'win') return actWin(d.c, +d.r, +d.m, +d.k);
   if (a === 'bz') return actBronze(+d.i);
   if (a === 'help') return helpDialog();
+  if (a === 'manage') return manageDialog();
   if (a === 'import') { const f = $('imp-file'); if (f) f.click(); return; }
   if (a === 'call') return actCall(d.c, +d.r, +d.m);
   if (a === 'pp') return actPostpone(d.c, +d.r, +d.m);
@@ -1047,7 +1036,7 @@ document.addEventListener('click', async e => {
   if (a === 'dFormat') return formatDialog();
   if (a === 'dMore') return moreDialog();
   if (a === 'pool') { const gg = curGame(); if (gg) { POOLV[gg.id] = (d.v === 'all' || d.v === 'f') ? d.v : +d.v; renderAll(); } return; }
-  if (a === 'shuffle') return shuffle();
+  if (a === 'shuffle') { if ($('dlg').open) $('dlg').close(); return shuffle(); }
   if (a === 'pdf1') return pdf([g]);
   if (a === 'pdfall') return pdf(S.games);
   if (a === 'delgame') return deleteGame();
