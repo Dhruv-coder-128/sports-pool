@@ -1341,3 +1341,22 @@ dialog .list button:hover {
     grid-column: 1/-1
   }
 }
+/* ---------- quick actions / pool chips / members ---------- */
+.toolbar{display:flex;gap:10px;align-items:center;justify-content:space-between;margin:18px 0 6px}
+.toolbar .seg{margin:0;flex:0 1 auto}
+.actions{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0 4px}
+.abtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:10px 4px;border:1px solid var(--line2);background:var(--surface);border-radius:12px;font-size:13px;font-weight:600;min-height:64px;box-shadow:var(--shadow)}
+.abtn:hover{border-color:var(--ink)}
+.abtn .ic{color:var(--accent)}
+.chips2{display:flex;gap:6px;overflow-x:auto;margin:14px 0 2px;padding-bottom:2px;scrollbar-width:none}
+.chips2::-webkit-scrollbar{display:none}
+.chips2 button{flex:none;border:1px solid var(--line2);background:var(--surface);border-radius:999px;padding:6px 14px;min-height:40px;font-weight:600;font-size:14px;display:inline-flex;gap:6px;align-items:center}
+.chips2 button[aria-pressed=true]{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+.chips2 .ic{color:var(--accent)}
+.chips2 button[aria-pressed=true] .ic{color:inherit}
+.mem{display:block;font-size:12.5px;font-weight:400;color:var(--mute);margin-top:1px}
+.side.w .mem{color:var(--accent-ink);opacity:.85}
+dialog textarea{min-height:230px}
+@media(min-width:700px){.actions{display:flex;flex-wrap:wrap}.abtn{flex-direction:row;gap:8px;padding:8px 16px;min-height:44px;font-size:14.5px}}
+@media(max-width:600px){.toolbar .seg{flex:1}}
+dialog .grid2.two{grid-template-columns:1fr 1fr}

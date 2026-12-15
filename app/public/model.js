@@ -235,6 +235,14 @@
     for (const [k, v] of Object.entries(s.sc || {})) if (/^\d{1,2}-\d{1,3}$/.test(k) && typeof v === 'string' && v.trim()) o.sc[k] = str(v, 30);
     return o;
   }
+  const KINDS = ['solo', 'pair', 'team'];
+  const unitOf = k => k === 'solo' ? 'Player' : k === 'pair' ? 'Pair' : 'Team';
+  const kindDefault = g => g && g.unit === 'Player' ? 'solo' : g && g.unit === 'Pair' ? 'pair' : 'team';
+  function cleanMembers(mem, names) {
+    const o = {}, set = new Set(names);
+    for (const [k, v] of Object.entries(mem || {})) if (set.has(k) && typeof v === 'string') { const t = str(v, 200); if (t) o[k] = t; }
+    return o;
+  }
   /* returns a clean game (editable fields only) or {error} */
   function sanitizeGame(g) {
     if (!g || typeof g !== 'object') return { error: 'Bad game' };
@@ -250,6 +258,8 @@
     return {
       name: str(g.name, 40) || 'Game',
       unit: str(g.unit, 20) || 'Team',
+      kind: KINDS.includes(g.kind) ? g.kind : kindDefault(g),
+      members: cleanMembers(g.members, names),
       prizes: int(g.prizes, 1, 3, 1),
       awards, aw,
       poolSize: int(g.poolSize, 0, 128, 0),
@@ -266,11 +276,11 @@
     };
   }
   const newGame = (id, name, unit, count, prizes, extra) => Object.assign({
-    id, name, unit, prizes: prizes || 1, awards: [], aw: {}, poolSize: 0, courts: 4, poolPattern: '', poolCourts: {},
+    id, name, unit, kind: unit === 'Player' ? 'solo' : unit === 'Pair' ? 'pair' : 'team', members: {}, prizes: prizes || 1, awards: [], aw: {}, poolSize: 0, courts: 4, poolPattern: '', poolCourts: {},
     names: Array.from({ length: count }, (_, i) => unit + ' ' + (i + 1)),
     odd0: 'bye', oddN: 'll', pick: 'random', main: emptySt(), pools: {}, head: ''
   }, extra || {});
 
   return { emptySt, clone, hash, pickSeeded, pName, splitPools, build, cfg, buildPools, overall, podium, played, progress,
-    clearFrom, hasResults, resetAll, normNames, cleanSt, sanitizeGame, newGame, str };
+    clearFrom, hasResults, resetAll, normNames, cleanSt, sanitizeGame, newGame, str, KINDS, unitOf, kindDefault, cleanMembers };
 });

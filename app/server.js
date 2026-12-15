@@ -138,11 +138,12 @@ async function api(req, res, url) {
   /* everything below is admin only */
   if (me.role !== 'admin') return send(res, 403, { error: 'Admin code needed' });
   if (method === 'POST' && p === '/api/games') {
-    const name = M.str(body.name, 40) || 'New game', unit = M.str(body.unit, 20) || 'Team';
+    const kind = M.KINDS.includes(body.kind) ? body.kind : 'team';
+    const name = M.str(body.name, 40) || 'New game', unit = M.str(body.unit, 20) || M.unitOf(kind);
     let names = Array.isArray(body.names) ? M.normNames(body.names) : [];
     if (names.length < 2) { const n = Math.max(2, Math.min(256, Math.trunc(+body.count) || 8)); names = Array.from({ length: n }, (_, i) => unit + ' ' + (i + 1)); }
     const id = 'g' + Date.now().toString(36) + rand(3);
-    const g = Object.assign(M.newGame(id, name, unit, 2, Math.max(1, Math.min(3, Math.trunc(+body.prizes) || 1)), { names, head: M.str(body.head, 40) }),
+    const g = Object.assign(M.newGame(id, name, unit, 2, Math.max(1, Math.min(3, Math.trunc(+body.prizes) || 1)), { names, head: M.str(body.head, 40), kind, members: M.cleanMembers(body.members, names) }),
       { key: rand(12), v: 1, createdAt: Date.now(), updatedAt: Date.now(), deleted: null });
     db.games.push(g);
     addEvent(me, g, 'created', 'New game added: ' + name + ' (' + names.length + ' ' + unit.toLowerCase() + 's)');

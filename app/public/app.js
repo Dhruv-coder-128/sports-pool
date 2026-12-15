@@ -37,7 +37,7 @@ const rawSet = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.r
 let S = { rev: 0, ev: 'Sports Day', me: { role: 'viewer', actor: 'viewer' }, games: [], trash: [], feed: [] };
 let KEY = rawGet('sd_key');
 let CUR = LS.get('sd_cur', '__home');
-let VIEW = LS.get('sd_view', innerWidth < 700 ? 'list' : 'tree');
+let VIEW = LS.get('sd_view', innerWidth < 700 ? 'list' : 'tree'); if (VIEW !== 'tree') VIEW = 'list';
 let Z = +LS.get('sd_zoom', 0) || (innerWidth < 600 ? .8 : 1);
 let PREFS = Object.assign({ sound: true, sys: false }, LS.get('sd_prefs', {}));
 let THEME = LS.get('sd_theme', (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light');
@@ -274,16 +274,18 @@ function openPick(kind, c, r) {
 }
 
 /* ---------------- dialogs ---------------- */
-let dlgHandler = null;
+let dlgHandler = null, dlgInput = null;
 function openDlg(html, handler) {
-  const d = $('dlg'); d.innerHTML = html; dlgHandler = handler;
+  const d = $('dlg'); d.innerHTML = html; dlgHandler = handler; dlgInput = null;
   try { if (!d.open) d.showModal(); } catch (e) { d.setAttribute('open', ''); }
 }
 $('dlg').addEventListener('click', e => {
   if (e.target.closest('[data-d="close"]')) { $('dlg').close(); return; }
   if (dlgHandler) dlgHandler(e);
 });
-$('dlg').addEventListener('close', () => { dlgHandler = null; if (dirtyRender) renderAll(); });
+$('dlg').addEventListener('input', e => { if (dlgInput) dlgInput(e); });
+$('dlg').addEventListener('change', e => { if (dlgInput) dlgInput(e); });
+$('dlg').addEventListener('close', () => { dlgHandler = null; dlgInput = null; if (dirtyRender) renderAll(); });
 
 /* ---------------- layout (shared by SVG tree and vector PDF) ---------------- */
 const PAL = { line: '#2a3830', box: '#ffffff', ink: '#13201a', mute: '#5b6a62', win: '#fff1bf', gold: '#f5b700', faint: '#b9c2bd', champ: '#1b1500', green: '#0e6b3a', white: '#ffffff' };
@@ -440,10 +442,12 @@ function oddExplain(g) {
   return bits.join(' ');
 }
 
+const POOLV = {};
+const kindOf = g => g.kind || M.kindDefault(g);
 let viewNow = 'list';
 function gameHtml(g) {
   const ed = canEdit(g);
-  viewNow = (VIEW === 'set' && !ed) ? 'list' : VIEW;
+  viewNow = VIEW === 'tree' ? 'tree' : 'list';
   const  O = M.overall(g), pr = M.progress(g), n = g.names.length;
   const stTxt = pr.champ ? '<span class="chip done">' + ic('check', 14) + 'Completed</span>' : pr.done ? '<span class="chip live">Live</span>' : '<span class="chip">Not started</span>';
   let h = '<div class="top"><div style="flex:1 1 300px">' +
@@ -452,9 +456,8 @@ function gameHtml(g) {
     '<div class="meta">' + stTxt + (g.head ? '<span>Head: ' + esc(g.head) + '</span>' : '') + (ed ? '' : '<span>View only</span>') + '</div></div>' +
     '<div class="pod">' + M.podium(g, O.B).map(([l, x], i) => '<div class="' + (i ? '' : 'g1') + '"><small><em>' + (i + 1) + '</em>' + esc(l) + '</small><b>' + (x ? esc(x) : '—') + '</b></div>').join('') + '</div></div>';
   const awardsH = g.awards.length ? '<div class="card"><h3>' + ic('trophy', 18) + 'Awards</h3><div class="aw" style="margin-top:0">' + g.awards.map((a, i) => '<div><label class="f" for="aw' + i + '">' + esc(a) + '</label>' + (ed ? '<input class="t" id="aw' + i + '" data-f="aw" data-a="' + esc(a) + '" value="' + esc(g.aw[a] || '') + '" placeholder="Enter name" maxlength="60">' : '<b>' + (g.aw[a] ? esc(g.aw[a]) : '—') + '</b>') + '</div>').join('') + '</div></div>' : '';
-  const tabsV = [['list', 'Matches'], ['tree', 'Bracket']].concat(ed ? [['set', 'Settings']] : []);
-  h += '<div class="seg" role="group" aria-label="View">' + tabsV.map(([v, t]) => '<button data-act="view" data-v="' + v + '" aria-pressed="' + (viewNow === v) + '">' + (v === 'set' ? ic('sliders', 16) : '') + t + '</button>').join('') + '</div>';
-  if (viewNow === 'set') return h + settingsHtml(g);
+  h += '<div class="toolbar"><div class="seg" role="group" aria-label="View"><button data-act="view" data-v="list" aria-pressed="' + (viewNow === 'list') + '">Matches</button><button data-act="view" data-v="tree" aria-pressed="' + (viewNow === 'tree') + '">Bracket</button></div><button class="btn alt sm" data-act="pdf1">' + ic('file', 15) + 'PDF</button></div>';
+  if (ed) h += actionsHtml();
   if (viewNow === 'tree') h += '<div class="zoom"><button class="btn alt" data-act="zoom" data-d="-1" aria-label="Zoom out">' + ic('minus', 18) + '</button><button class="btn alt" data-act="zoom" data-d="1" aria-label="Zoom in">' + ic('plus', 18) + '</button></div>';
   // pending bye warnings
   const pend = [];
@@ -469,12 +472,16 @@ function gameHtml(g) {
   if (O.P) { O.P.pools.forEach(p => scanLL(p.B, p.i, p.title)); scanLL(O.P.fB, '', 'Finals'); } else scanLL(O.B, '', '');
   llp.forEach(x => { h += '<div class="warn"><span>' + (x.t ? esc(x.t) + ' · ' : '') + esc(rname(x.B.R[x.r].slots.length, x.r)) + ': the lucky loser has not been chosen yet.</span>' + (ed ? '<button class="btn sm gold" data-act="ll" data-c="' + x.c + '" data-r="' + x.r + '">Choose lucky loser</button>' : '<span class="note" style="margin:0">Waiting for the game head</span>') + '</div>'; });
   if (O.P) {
-    h += O.P.pools.map(p => {
-      const meta = { name: p.title, unit: g.unit, prizes: 1, awards: [], aw: {}, names: p.names };
+    let pv = POOLV[g.id];
+    if (pv == null || (pv !== 'all' && pv !== 'f' && !O.P.pools[pv])) { const first = O.P.pools.find(p => !p.B.champ); pv = first ? first.i : 'f'; POOLV[g.id] = pv; }
+    const chip = (v, label, done) => '<button data-act="pool" data-v="' + v + '" aria-pressed="' + (String(pv) === String(v)) + '">' + esc(label) + (done ? ic('check', 14) : '') + '</button>';
+    h += '<div class="chips2" role="group" aria-label="Pools">' + chip('all', 'All', false) + O.P.pools.map(p => chip(p.i, p.title, !!p.B.champ)).join('') + chip('f', 'Finals', !!O.P.fB.champ) + '</div>';
+    h += O.P.pools.filter(p => pv === 'all' || pv === p.i).map(p => {
+      const meta = { name: p.title, unit: g.unit, prizes: 1, awards: [], aw: {}, names: p.names, members: g.members };
       const cOpts = c => Array.from({ length: O.P.courts }, (_, i) => '<option value="' + (i + 1) + '"' + (i + 1 === c ? ' selected' : '') + '>Court ' + (i + 1) + '</option>').join('');
       return '<section class="pcard"><div class="phead"><div><h3>' + esc(p.title) + (ed ? ' <select class="pcourt" data-f="pcourt" data-p="' + p.i + '" aria-label="Court for ' + esc(p.title) + '">' + cOpts(p.court) + '</select>' : ' <span class="pbadge">Court ' + p.court + '</span>') + (p.waveCount > 1 ? '<span class="pbadge">Wave ' + p.wave + '</span>' : '') + '</h3><small class="note">' + p.names.length + ' ' + plural(g, p.names.length) + ' · ' + p.B.matches + ' matches</small></div><div class="pwin">Winner: <b>' + (p.B.champ ? esc(p.B.champ) : '—') + '</b></div></div>' + boardHtml(meta, p.B, p.i, ed) + '</section>';
     }).join('');
-    h += '<section class="pcard finals" id="finals-card"><div class="phead"><div><h3>Championship Finals</h3><small class="note">' + O.P.pools.length + ' pool winners · ' + O.P.fB.matches + ' matches</small></div><div class="pwin">Champion: <b>' + (O.P.fB.champ ? esc(O.P.fB.champ) : '—') + '</b></div></div>' + boardHtml(Object.assign({}, g, { names: O.P.fNames }), O.P.fB, '', ed) + '</section>';
+    if (pv === 'all' || pv === 'f')     h += '<section class="pcard finals" id="finals-card"><div class="phead"><div><h3>Championship Finals</h3><small class="note">' + O.P.pools.length + ' pool winners · ' + O.P.fB.matches + ' matches</small></div><div class="pwin">Champion: <b>' + (O.P.fB.champ ? esc(O.P.fB.champ) : '—') + '</b></div></div>' + boardHtml(Object.assign({}, g, { names: O.P.fNames }), O.P.fB, '', ed) + '</section>';
   } else h += boardHtml(g, O.B, '', ed);
   h += awardsH;
   return h;
@@ -501,7 +508,7 @@ function listHtml(meta, B, c, ed) {
       o += '<div class="m' + (m.ready ? '' : ' wait') + '"><div class="mt"><span>M' + m.no + (m.gr.length === 3 ? '–' + (m.no + 1) + ' · 3-way' : '') + '</span>' + (m.w != null ? '<span class="done">' + ic('check', 14) + 'Done</span>' : '') + '</div><div class="sides">' +
         m.gr.map((si, k) => {
           const s = rd.slots[si], label = s.name || s.ph || 'TBD', cls = m.w != null ? (m.w === k ? ' w' : ' l') : (s.name ? '' : ' ph');
-          return (k ? '<span class="vs">vs</span>' : '') + '<button class="side' + cls + '" ' + (ed && m.ready ? '' : 'disabled ') + 'data-act="win" data-c="' + c + '" data-r="' + r + '" data-m="' + mi + '" data-k="' + k + '"><span>' + esc(label) + '</span>' + (s.ll ? '<i>LL</i>' : '') + (m.w === k ? ic('check', 18) : '') + '</button>';
+          return (k ? '<span class="vs">vs</span>' : '') + '<button class="side' + cls + '" ' + (ed && m.ready ? '' : 'disabled ') + 'data-act="win" data-c="' + c + '" data-r="' + r + '" data-m="' + mi + '" data-k="' + k + '"><span>' + esc(label) + ((meta.members && s.name && meta.members[s.name]) ? '<small class="mem">' + esc(meta.members[s.name]) + '</small>' : '') + '</span>' + (s.ll ? '<i>LL</i>' : '') + (m.w === k ? ic('check', 18) : '') + '</button>';
         }).join('') + '</div>' +
         (ed && m.ready ? '<input class="score" data-f="score" data-c="' + c + '" data-r="' + r + '" data-m="' + mi + '" placeholder="Score (optional), e.g. 21-15" maxlength="30" value="' + esc(sc || '') + '">' : (sc ? '<div class="scr">Score: ' + esc(sc) + '</div>' : '')) + '</div>';
     });
@@ -515,47 +522,13 @@ function listHtml(meta, B, c, ed) {
 }
 function ctxSt(c) { const g = curGame(); if (!g) return null; return ctxKey(c) == null ? g.main : g.pools[ctxKey(c)]; }
 
-function settingsHtml(g) {
-  const admin = isAdmin();
-  const card = (icon, title, desc, body) => '<section class="card"><h3>' + ic(icon, 18) + title + '</h3>' + (desc ? '<p class="note">' + desc + '</p>' : '') + body + '</section>';
-  const sel = (f, cur, opts) => '<select class="t" data-f="' + f + '">' + opts.map(([v, t]) => '<option value="' + v + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select>';
-  const customPool = g.poolPattern || ![0, 4, 8, 16].includes(g.poolSize || 0);
-  let h = '<p class="note" style="margin-top:14px">Everything you change here is saved automatically and the other heads are notified.</p>';
-  h += card('users', 'Players / teams', 'Type one name per line, or upload an Excel/CSV. Saving a new list or shuffling clears the results.',
-    '<label class="f" for="names">Names (' + g.names.length + ' now)</label><textarea id="names" aria-label="Names">' + esc(g.names.join('\n')) + '</textarea>' +
-    '<div class="row" style="margin-top:10px"><button class="btn" data-act="savenames">Save list</button><button class="btn alt" data-act="upload">' + ic('upload', 16) + 'Excel / CSV upload</button><button class="btn gold" data-act="shuffle">' + ic('shuffle', 16) + 'Lottery (shuffle)</button></div><input type="file" id="file" accept=".csv,.txt,.xlsx,.xls" hidden>');
-  h += card('scale', 'Odd number of players?', 'Decide who gets a bye and who gets a lucky loser spot.',
-    '<div class="grid2"><div><label class="f">If round 1 has an odd number</label>' + sel('odd0', g.odd0, [['bye', 'Give one a BYE'], ['three', 'Play one 3-way match']]) + '</div>' +
-    '<div><label class="f">If a later round has an odd number</label>' + sel('oddN', g.oddN, [['ll', 'Add a LUCKY LOSER'], ['bye', 'Give one a BYE'], ['three', 'Play one 3-way match']]) + '</div>' +
-    '<div><label class="f">Who gets the bye / lucky loser?</label>' + sel('pick', g.pick, [['random', 'Automatic random draw'], ['manual', 'I will pick myself']]) + '</div></div>' +
-    '<div class="expl"><b>Right now:</b> ' + esc(oddExplain(g)) + '</div><p class="note">You can change a bye / lucky loser later by tapping it in the Matches or Bracket tab. Changing the first two options clears results.</p>');
-  h += card('grid', 'Format: pools &amp; courts', 'Split many players into pools that play at the same time on different courts, then a finals.',
-    '<div class="grid2"><div><label class="f">Format</label>' + sel('poolsz', customPool ? 'custom' : (g.poolSize || 0), [[0, 'Straight bracket'], [4, 'Pools of 4'], [8, 'Pools of 8'], [16, 'Pools of 16'], ['custom', 'Custom…']]) + '</div></div>' +
-    (g.poolSize || g.poolPattern ? '<div class="grid2"><div><label class="f">Pool size</label><input class="t" type="number" min="2" max="128" data-f="cpoolsz" value="' + (g.poolSize || 8) + '"></div><div><label class="f">Courts</label><input class="t" type="number" min="1" max="32" data-f="courts" value="' + g.courts + '"></div><div><label class="f">Custom sizes (e.g. 10,10,11)</label><input class="t" type="text" data-f="cpat" value="' + esc(g.poolPattern) + '" placeholder="Auto"></div></div>' : '') +
-    '<p class="note">Changing the format clears the results.</p>');
-  h += card('trophy', 'Prizes &amp; names', '',
-    '<div class="grid2"><div><label class="f">What are the entries called? (Team / Player …)</label><input class="t" data-f="unit" list="units" value="' + esc(g.unit) + '" maxlength="20"><datalist id="units"><option>Team<option>Player<option>Pair<option>House<option>Class</datalist></div>' +
-    '<div><label class="f">Prizes</label>' + sel('prizes', g.prizes, [[1, '1 · Winner'], [2, '2 · Winner + Runner-up'], [3, '3 · Gold, Silver, Bronze']]) + '</div>' +
-    '<div><label class="f">Extra awards (comma separated)</label><input class="t" data-f="awards" value="' + esc(g.awards.join(', ')) + '" placeholder="Best Batsman, Best Bowler"></div></div>');
-  h += card('file', 'Print &amp; reset', '',
-    '<div class="row"><button class="btn gold" data-act="pdf1">' + ic('file', 16) + 'PDF of this game</button><button class="btn alt" data-act="pdfall">PDF of all games</button><button class="btn alt" data-act="reset">' + ic('reset', 16) + 'Clear all results</button></div>');
-  if (admin) {
-    const link = location.origin + '/?k=' + g.key;
-    h += card('shield', 'Head of this game', 'Only you (admin) can see this.',
-      '<label class="f">Head name</label><input class="t" data-f="head" value="' + esc(g.head || '') + '" placeholder="Name of the head" maxlength="40">' +
-      '<label class="f">Head link — send it to the head</label><div class="linkbox"><input readonly value="' + esc(link) + '" aria-label="Head link"><button class="btn sm" data-act="copy" data-t="' + esc(link) + '">' + ic('copy', 15) + 'Copy</button></div>');
-    h += card('trash', 'Delete game', 'Deleted games go to Admin → Removed games and can be restored.', '<button class="btn red" data-act="delgame">' + ic('trash', 16) + 'Delete this game</button>');
-  }
-  return h;
-}
-
 function homeHtml() {
   const info = S.games.map(g => { const pr = M.progress(g), o = M.overall(g); return { g, pr, o }; });
   const tot = info.reduce((a, x) => a + x.pr.total, 0), dn = info.reduce((a, x) => a + x.pr.done, 0);
   const comp = info.filter(x => x.pr.champ).length, live = info.filter(x => !x.pr.champ && x.pr.done).length;
   const players = info.reduce((a, x) => a + x.g.names.length, 0);
   const stat = (v, l) => '<div class="stat"><b>' + v + '</b><span>' + l + '</span></div>';
-  let h = '<div class="pagehead"><h2>Overview</h2></div><div class="stats">' + stat(S.games.length, 'Games') + stat(live, 'Live now') + stat(comp, 'Completed') + stat(dn + ' / ' + tot, 'Matches played') + stat(players, 'Entries') + '</div>';
+  let h = '<div class="pagehead"><h2>Overview</h2><button class="btn alt sm" data-act="pdfall">' + ic('file', 15) + 'PDF of all games</button></div><div class="stats">' + stat(S.games.length, 'Games') + stat(live, 'Live now') + stat(comp, 'Completed') + stat(dn + ' / ' + tot, 'Matches played') + stat(players, 'Entries') + '</div>';
   if (!S.games.length) return h + '<div class="card"><h3>No games yet</h3><p class="note">' + (isAdmin() ? 'Use “New game” in the tab bar to create the first one.' : 'The organiser has not added any games yet. This page updates by itself.') + '</p></div>';
   h += '<div class="sec">Games</div><div class="gcards">' + info.map(({ g, pr, o }) => {
     const pct = pr.total ? Math.round(pr.done * 100 / pr.total) : 0;
@@ -633,65 +606,165 @@ function copyText(t) {
     ok ? done() : prompt('Copy this link:', t);
   }
 }
-function saveNames(list, srcMsg) {
-  const g = curGame(); if (!g) return;
-  const n = M.normNames(list);
-  if (n.length < 2) { toast('At least 2 names are needed.', { err: true }); return; }
-  if (!okReset(g)) return;
-  mutate(x => { x.names = n; M.resetAll(x); return [{ kind: 'names', text: 'List updated: ' + n.length + ' ' + plural(x, n.length) + (srcMsg ? ' (' + srcMsg + ')' : '') + '. Results cleared.' }]; });
-  toast(n.length + ' names saved.');
+const entriesText = g => g.names.map(n => (g.members && g.members[n]) ? n + ': ' + g.members[n] : n).join('\n');
+function parseEntries(text, kind) {
+  const rows = text.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+    const i = kind === 'team' ? l.indexOf(':') : -1;
+    return i > 0 ? { n: l.slice(0, i).trim(), m: l.slice(i + 1).trim() } : { n: l, m: '' };
+  }).filter(r => M.str(r.n, 60)).slice(0, 256);
+  const names = M.normNames(rows.map(r => r.n)), members = {};
+  rows.forEach((r, i) => { if (r.m) members[names[i]] = M.str(r.m, 200); });
+  return { names, members };
+}
+function saveEntries(ent, note) {
+  const g = curGame(); if (!g) return false;
+  if (ent.names.length < 2) { toast('At least 2 names are needed.', { err: true }); return false; }
+  if (!okReset(g)) return false;
+  mutate(x => { x.names = ent.names; x.members = M.cleanMembers(ent.members, ent.names); M.resetAll(x); delete POOLV[x.id]; return [{ kind: 'names', text: 'List updated: ' + ent.names.length + ' ' + plural(x, ent.names.length) + (note ? ' (' + note + ')' : '') + '. Results cleared.' }]; });
+  toast(ent.names.length + ' ' + plural(g, ent.names.length) + ' saved.');
+  return true;
 }
 function shuffle() {
   const g = curGame(); if (!g || !okReset(g)) return;
   mutate(x => {
     const a = x.names;
     for (let i = a.length - 1; i > 0; i--) { const r = Math.floor(Math.random() * (i + 1)); [a[i], a[r]] = [a[r], a[i]]; }
-    M.resetAll(x);
+    M.resetAll(x); delete POOLV[x.id];
     return [{ kind: 'draw', text: 'Lottery draw done — the new bracket is ready (' + a.length + ' ' + plural(x, a.length) + ').' }];
   });
 }
-function pickCol(rows) {
+/* ---- spreadsheet / csv: first text cell = name, other text cells = members (teams) ---- */
+function pickRows(rows, kind) {
   const hdr = /^(s\.?\s*no|sr|no|#|name|naam|player|team|players|teams|participant)/i;
   const out = [];
-  rows.forEach((row, i) => { const c = (row || []).map(v => String(v == null ? '' : v).trim()).find(v => v && !/^\d+(\.0+)?$/.test(v)); if (!c) return; if (i === 0 && hdr.test(c)) return; out.push(c); });
+  rows.forEach((row, i) => {
+    const cells = (row || []).map(v => String(v == null ? '' : v).trim()).filter(v => v && !/^\d+(\.0+)?$/.test(v));
+    if (!cells.length) return;
+    if (i === 0 && hdr.test(cells[0])) return;
+    out.push(kind === 'team' && cells.length > 1 ? cells[0] + ': ' + cells.slice(1).join(', ') : cells[0]);
+  });
   return out;
 }
-async function readFile(f) {
-  try {
-    if (/\.(xlsx|xls)$/i.test(f.name)) {
-      if (!window.XLSX) { toast('The Excel reader did not load. Check your internet or use a CSV file.', { err: true }); return; }
-      const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }), ws = wb.Sheets[wb.SheetNames[0]];
-      saveNames(pickCol(XLSX.utils.sheet_to_json(ws, { header: 1, blankrows: false })), 'from Excel');
-    } else {
-      const tx = await f.text(), first = tx.split('\n')[0];
-      const sep = /\t/.test(tx) ? '\t' : /;/.test(first) && !/,/.test(first) ? ';' : ',';
-      saveNames(pickCol(tx.split(/\r?\n/).map(l => l.split(sep).map(c => c.replace(/^"|"$/g, '')))), 'from file');
-    }
-  } catch (err) { toast('Could not read the file. Use Excel or CSV with names in the first column.', { err: true }); }
-}
-function structural(g, fn, note) {
-  if (!okReset(g)) { renderAll(); return; }
-  mutate(x => { fn(x); M.resetAll(x); return [{ kind: 'settings', text: note(x) }]; });
+async function readFile(f, kind) {
+  if (/\.(xlsx|xls)$/i.test(f.name)) {
+    if (!window.XLSX) throw new Error('The Excel reader did not load. Check your internet or use a CSV file.');
+    const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }), ws = wb.Sheets[wb.SheetNames[0]];
+    return pickRows(XLSX.utils.sheet_to_json(ws, { header: 1, blankrows: false }), kind);
+  }
+  const tx = await f.text(), first = tx.split('\n')[0];
+  const sep = /\t/.test(tx) ? '\t' : /;/.test(first) && !/,/.test(first) ? ';' : ',';
+  return pickRows(tx.split(/\r?\n/).map(l => l.split(sep).map(c => c.replace(/^"|"$/g, ''))), kind);
 }
 function setField(el) {
-  const g = curGame(), f = el.dataset.f, v = el.value;
-  if (!g) return;
+  const f = el.dataset.f, v = el.value;
   if (f === 'name') return mutate(x => { const nv = M.str(v, 40) || 'Game'; if (nv === x.name) return false; const old = x.name; x.name = nv; return [{ kind: 'settings', text: 'Game renamed: ' + old + ' → ' + nv }]; }, true);
-  if (f === 'unit') return mutate(x => { x.unit = M.str(v, 20) || 'Team'; return []; });
-  if (f === 'prizes') return mutate(x => { x.prizes = +v; delete x.main.res.bronze; return [{ kind: 'settings', text: 'Prizes changed to ' + v }]; });
-  if (f === 'awards') return mutate(x => { x.awards = v.split(',').map(s => M.str(s, 40)).filter(Boolean).slice(0, 8); return []; });
   if (f === 'aw') return mutate(x => { const a = el.dataset.a, nv = M.str(v, 60); if ((x.aw[a] || '') === nv) return false; if (nv) x.aw[a] = nv; else delete x.aw[a]; return nv ? [{ kind: 'award', text: a + ': ' + nv }] : []; }, true);
-  if (f === 'pick') return mutate(x => { x.pick = v === 'manual' ? 'manual' : 'random'; return [{ kind: 'settings', text: 'Bye / lucky loser is now ' + (x.pick === 'manual' ? 'picked by the head' : 'drawn automatically') }]; });
-  if (f === 'odd0') return structural(g, x => { x.odd0 = v === 'three' ? 'three' : 'bye'; }, x => 'Rule changed: odd number in round 1 → ' + (x.odd0 === 'three' ? '3-way match' : 'bye') + '. Results cleared.');
-  if (f === 'oddN') return structural(g, x => { x.oddN = v; }, x => 'Rule changed: odd number in later rounds → ' + ({ ll: 'lucky loser', bye: 'bye', three: '3-way match' }[x.oddN]) + '. Results cleared.');
-  if (f === 'poolsz') return structural(g, x => { if (v === 'custom') { x.poolSize = Math.max(2, x.poolSize || 8); } else { x.poolSize = +v; x.poolPattern = ''; } }, x => 'Format changed: ' + (x.poolSize ? 'pools of ' + x.poolSize : 'straight bracket') + '. Results cleared.');
-  if (f === 'cpoolsz') return structural(g, x => { x.poolSize = Math.max(2, Math.min(128, +v || 8)); x.poolPattern = ''; }, x => 'Pool size changed to ' + x.poolSize + '. Results cleared.');
-  if (f === 'cpat') return structural(g, x => { x.poolPattern = v.replace(/[^\d,;+ ]/g, '').trim(); }, x => 'Pool sizes changed. Results cleared.');
-  if (f === 'courts') return mutate(x => { x.courts = Math.max(1, Math.min(32, +v || 1)); return []; });
   if (f === 'pcourt') return mutate(x => { x.poolCourts[el.dataset.p] = +v; return []; });
-  if (f === 'head') return mutate(x => { x.head = M.str(v, 40); return []; }, true);
   if (f === 'headof') return mutateG(el.dataset.id, x => { x.head = M.str(v, 40); return []; }, true);
   if (f === 'score') return actScore(el.dataset.c, +el.dataset.r, +el.dataset.m, v);
+}
+
+/* ---------------- quick-action dialogs (no settings page, no scrolling) ---------------- */
+const abtn = (act, icon, label) => '<button class="abtn" data-act="' + act + '">' + ic(icon, 20) + '<span>' + label + '</span></button>';
+const actionsHtml = () => '<div class="actions">' + abtn('dPlayers', 'users', 'Players') + abtn('shuffle', 'shuffle', 'Shuffle') + abtn('dFormat', 'grid', 'Format') + abtn('dMore', 'sliders', 'More') + '</div>';
+const selOpts = (cur, opts) => opts.map(([v, t]) => '<option value="' + v + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + esc(t) + '</option>').join('');
+
+function playersDialog() {
+  const g = curGame(); if (!g || !canEdit(g)) return;
+  const kind = kindOf(g);
+  const hint = kind === 'team' ? 'One team per line. Add the members after a colon, for example “Thunder: Ravi, Amit, Neel”.' : kind === 'pair' ? 'One pair per line, for example “Ravi & Amit”. Or list single players and tap “Pair up randomly”.' : 'One player per line.';
+  const count = () => { const n = parseEntries($('pl-text').value, kind).names.length; $('pl-count').textContent = n + ' ' + plural(g, n); };
+  openDlg('<h3>Players</h3><p class="note">' + hint + '</p><textarea id="pl-text" style="min-height:230px">' + esc(entriesText(g)) + '</textarea><p class="note" id="pl-count"></p>' +
+    '<div class="row"><button class="btn" data-d="save">Save list</button><button class="btn alt" data-d="upload">' + ic('upload', 16) + 'Upload Excel / CSV</button>' + (kind === 'pair' ? '<button class="btn alt" data-d="pair">' + ic('shuffle', 16) + 'Pair up randomly</button>' : '') + '<button class="btn alt" data-d="close">Cancel</button></div>' +
+    '<input type="file" id="pl-file" accept=".csv,.txt,.xlsx,.xls" hidden><p class="note">Saving a new list clears the results of this game.</p>', e => {
+    const b = e.target.closest('[data-d]'); if (!b) return;
+    if (b.dataset.d === 'save') { if (saveEntries(parseEntries($('pl-text').value, kind))) $('dlg').close(); }
+    if (b.dataset.d === 'upload') $('pl-file').click();
+    if (b.dataset.d === 'pair') {
+      const players = $('pl-text').value.split('\n').flatMap(l => l.split(/\s*&\s*/)).map(x => x.trim()).filter(Boolean);
+      for (let i = players.length - 1; i > 0; i--) { const r = Math.floor(Math.random() * (i + 1)); [players[i], players[r]] = [players[r], players[i]]; }
+      const out = []; for (let i = 0; i < players.length; i += 2) out.push(i + 1 < players.length ? players[i] + ' & ' + players[i + 1] : players[i] + ' (needs a partner)');
+      $('pl-text').value = out.join('\n'); count();
+    }
+  });
+  dlgInput = async e => {
+    if (e.target.id === 'pl-file') {
+      const f = e.target.files[0]; if (!f) return;
+      try { const rows = await readFile(f, kind); if (rows.length < 2) throw new Error('Could not find at least 2 names. Put the names in the first column.'); $('pl-text').value = rows.join('\n'); count(); toast(rows.length + ' names loaded. Check them, then tap Save list.'); }
+      catch (err) { toast(err.message || 'Could not read the file.', { err: true }); }
+      e.target.value = '';
+    } else if (e.target.id === 'pl-text') count();
+  };
+  count();
+}
+
+function formatDialog() {
+  const g = curGame(); if (!g || !canEdit(g)) return;
+  const pools = !!(g.poolSize || g.poolPattern);
+  const odd = [['bye', 'Give one a bye'], ['three', 'Play one 3-way match']];
+  openDlg('<h3>Format &amp; rules</h3>' +
+    '<label class="f">Format</label><select class="t" id="fm-fmt"><option value="0"' + (pools ? '' : ' selected') + '>Straight bracket (one knockout)</option><option value="1"' + (pools ? ' selected' : '') + '>Pools, then a finals</option></select>' +
+    '<div id="fm-pools"' + (pools ? '' : ' hidden') + '><div class="grid2 two"><div><label class="f">Pool size</label><input class="t" type="number" id="fm-size" min="2" max="128" value="' + (g.poolSize || 8) + '"></div><div><label class="f">Courts</label><input class="t" type="number" id="fm-courts" min="1" max="32" value="' + g.courts + '"></div></div>' +
+    '<label class="f">Custom pool sizes (optional)</label><input class="t" id="fm-pat" placeholder="e.g. 10,10,11" value="' + esc(g.poolPattern) + '"></div>' +
+    '<div class="expl" id="fm-prev"></div>' +
+    '<label class="f">If round 1 has an odd number</label><select class="t" id="fm-odd0">' + selOpts(g.odd0, odd) + '</select>' +
+    '<label class="f">If a later round has an odd number</label><select class="t" id="fm-oddN">' + selOpts(g.oddN, [['ll', 'Add a lucky loser']].concat(odd)) + '</select>' +
+    '<label class="f">Who gets the bye / lucky loser</label><select class="t" id="fm-pick">' + selOpts(g.pick, [['random', 'Automatic random draw'], ['manual', 'The head picks']]) + '</select>' +
+    '<div class="expl" id="fm-odd"></div>' +
+    '<div class="row" style="margin-top:14px"><button class="btn" data-d="apply">Apply</button><button class="btn alt" data-d="close">Cancel</button></div>', e => {
+    if (!e.target.closest('[data-d="apply"]')) return;
+    const fmt = $('fm-fmt').value === '1', size = Math.max(2, Math.min(128, +$('fm-size').value || 8));
+    const nw = { poolSize: fmt ? size : 0, poolPattern: fmt ? $('fm-pat').value.replace(/[^\d,;+ ]/g, '').trim() : '', courts: Math.max(1, Math.min(32, +$('fm-courts').value || 1)), odd0: $('fm-odd0').value, oddN: $('fm-oddN').value, pick: $('fm-pick').value };
+    const structural = nw.poolSize !== (g.poolSize || 0) || nw.poolPattern !== (g.poolPattern || '') || nw.odd0 !== g.odd0 || nw.oddN !== g.oddN;
+    if (structural && !okReset(g)) return;
+    $('dlg').close();
+    mutate(x => {
+      Object.assign(x, nw);
+      if (structural) { M.resetAll(x); delete POOLV[x.id]; }
+      return [{ kind: 'settings', text: 'Format updated: ' + (nw.poolSize ? 'pools of ' + nw.poolSize + (nw.poolPattern ? ' (custom ' + nw.poolPattern + ')' : '') + ' on ' + nw.courts + ' court' + (nw.courts > 1 ? 's' : '') : 'straight bracket') + '.' + (structural ? ' Results cleared.' : '') }];
+    });
+  });
+  const update = () => {
+    const fmt = $('fm-fmt').value === '1'; $('fm-pools').hidden = !fmt;
+    const n = g.names.length, u = plural(g, n);
+    let t;
+    if (!fmt) t = 'One knockout bracket with ' + n + ' ' + u + '.';
+    else {
+      const list = M.splitPools(g.names, Math.max(2, +$('fm-size').value || 8), $('fm-pat').value.replace(/[^\d,;+ ]/g, '').trim()), c = Math.max(1, +$('fm-courts').value || 1);
+      t = list.length > 1 ? n + ' ' + u + ' → ' + list.length + ' pools (' + list.map(a => a.length).join(', ') + ') on ' + c + ' court' + (c > 1 ? 's' : '') + ', then a finals of the pool winners.' : 'Everyone fits in one pool, so this is the same as a straight bracket.';
+    }
+    $('fm-prev').textContent = t;
+    $('fm-odd').textContent = oddExplain(Object.assign({}, g, { odd0: $('fm-odd0').value, oddN: $('fm-oddN').value, pick: $('fm-pick').value }));
+  };
+  dlgInput = update; update();
+}
+
+function moreDialog() {
+  const g = curGame(); if (!g || !canEdit(g)) return;
+  const admin = isAdmin(), link = location.origin + '/?k=' + g.key;
+  openDlg('<h3>Game settings</h3>' +
+    '<div class="grid2"><div><label class="f">Game type</label><select class="t" id="mo-kind">' + selOpts(kindOf(g), [['solo', 'Solo (individual players)'], ['pair', 'Pairs (doubles)'], ['team', 'Teams']]) + '</select></div>' +
+    '<div><label class="f">Entries are called</label><input class="t" id="mo-unit" value="' + esc(g.unit) + '" maxlength="20"></div>' +
+    '<div><label class="f">Prizes</label><select class="t" id="mo-prz">' + selOpts(g.prizes, [[1, 'Winner'], [2, 'Winner + runner-up'], [3, 'Gold, silver, bronze']]) + '</select></div>' +
+    '<div><label class="f">Extra awards (comma separated)</label><input class="t" id="mo-aw" value="' + esc(g.awards.join(', ')) + '" placeholder="Best Batsman, Best Bowler"></div></div>' +
+    (admin ? '<label class="f">Head of this game</label><input class="t" id="mo-head" value="' + esc(g.head || '') + '" maxlength="40" placeholder="Name"><label class="f">Head link</label><div class="linkbox"><input readonly value="' + esc(link) + '" aria-label="Head link"><button class="btn sm" data-act="copy" data-t="' + esc(link) + '">' + ic('copy', 15) + 'Copy</button></div>' : '') +
+    '<div class="row" style="margin-top:14px"><button class="btn" data-d="apply">Save</button><button class="btn alt" data-d="close">Cancel</button></div>' +
+    '<div class="row" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--line)"><button class="btn alt" data-d="reset">' + ic('reset', 16) + 'Clear all results</button>' + (admin ? '<button class="btn red" data-d="del">' + ic('trash', 16) + 'Delete game</button>' : '') + '</div>', e => {
+    const b = e.target.closest('[data-d]'); if (!b) return;
+    if (b.dataset.d === 'apply') {
+      const kind = $('mo-kind').value, unit = M.str($('mo-unit').value, 20) || M.unitOf(kind), prz = +$('mo-prz').value;
+      const aws = $('mo-aw').value.split(',').map(a => M.str(a, 40)).filter(Boolean).slice(0, 8), head = admin ? M.str($('mo-head').value, 40) : null;
+      $('dlg').close();
+      mutate(x => { x.kind = kind; x.unit = unit; if (x.prizes !== prz) { x.prizes = prz; delete x.main.res.bronze; } x.awards = aws; if (head != null) x.head = head; return [{ kind: 'settings', text: 'Game settings updated.' }]; });
+    }
+    if (b.dataset.d === 'reset') { if (confirm('Clear all results (and award winners) of this game?')) { $('dlg').close(); mutate(x => { M.resetAll(x); x.aw = {}; delete POOLV[x.id]; return [{ kind: 'reset', text: 'All results were cleared.' }]; }); } }
+    if (b.dataset.d === 'del') { $('dlg').close(); deleteGame(); }
+  });
+  dlgInput = e => { if (e.target.id === 'mo-kind') { const cur = $('mo-unit').value.trim(); if (!cur || ['Player', 'Pair', 'Team'].includes(cur)) $('mo-unit').value = M.unitOf(e.target.value); } };
+}
+async function deleteGame() {
+  const g = curGame(); if (!g) return;
+  if (confirm('Delete “' + g.name + '”? It moves to Admin → Removed games and can be restored.')) { if (await adminCall('/api/game/' + g.id + '/delete', {}, 'Game removed. You can restore it from the Admin tab.')) { CUR = '__home'; LS.set('sd_cur', CUR); renderAll(); } }
 }
 
 /* ---------------- PDF ---------------- */
@@ -741,19 +814,20 @@ async function adminCall(path, body, okMsg) {
 }
 function newGameDialog() {
   openDlg('<h3>New game</h3><label class="f" for="ng-name">Game name</label><input class="t" id="ng-name" maxlength="40" placeholder="e.g. Table Tennis">' +
-    '<div class="grid2"><div><label class="f" for="ng-unit">Entry name</label><input class="t" id="ng-unit" list="units2" value="Team" maxlength="20"><datalist id="units2"><option>Team<option>Player<option>Pair</datalist></div><div><label class="f" for="ng-prz">Prizes</label><select class="t" id="ng-prz"><option value="1">1 · Winner</option><option value="2">2 · Winner + Runner-up</option><option value="3">3 · Gold, Silver, Bronze</option></select></div></div>' +
-    '<label class="f" for="ng-names">Names, one per line (or leave empty and give a number)</label><textarea id="ng-names" style="min-height:110px"></textarea>' +
+    '<div class="grid2"><div><label class="f" for="ng-kind">Game type</label><select class="t" id="ng-kind"><option value="solo">Solo (individual players)</option><option value="pair">Pairs (doubles)</option><option value="team" selected>Teams</option></select></div><div><label class="f" for="ng-unit">Entries are called</label><input class="t" id="ng-unit" value="Team" maxlength="20"></div><div><label class="f" for="ng-prz">Prizes</label><select class="t" id="ng-prz"><option value="1">1 · Winner</option><option value="2">2 · Winner + Runner-up</option><option value="3">3 · Gold, Silver, Bronze</option></select></div></div>' +
+    '<label class="f" for="ng-names">Names, one per line (teams: “Name: member, member”). Or leave empty and give a number.</label><textarea id="ng-names" style="min-height:110px"></textarea>' +
     '<label class="f" for="ng-count">…or number of entries</label><input class="t" id="ng-count" type="number" min="2" max="256" value="8">' +
     '<label class="f" for="ng-head">Head of the game (optional)</label><input class="t" id="ng-head" maxlength="40">' +
     '<div class="row" style="margin-top:14px"><button class="btn" data-d="create">Create game</button><button class="btn alt" data-d="close">Cancel</button></div>', async e => {
     if (!e.target.closest('[data-d="create"]')) return;
-    const names = $('ng-names').value.split('\n');
+    const kind = $('ng-kind').value, ent = parseEntries($('ng-names').value, kind);
     try {
-      const r = await api('POST', '/api/games', { name: $('ng-name').value, unit: $('ng-unit').value, prizes: +$('ng-prz').value, names, count: +$('ng-count').value, head: $('ng-head').value });
+      const r = await api('POST', '/api/games', { name: $('ng-name').value, kind, unit: $('ng-unit').value, prizes: +$('ng-prz').value, names: ent.names, members: ent.members, count: +$('ng-count').value, head: $('ng-head').value });
       $('dlg').close(); await refresh(); CUR = r.game.id; LS.set('sd_cur', CUR); renderAll();
       toast('Game created. Send its head link from the Admin tab.');
     } catch (err) { toast(err.message, { err: true }); }
   });
+  dlgInput = e => { if (e.target.id === 'ng-kind') { const cur = $('ng-unit').value.trim(); if (!cur || ['Player', 'Pair', 'Team'].includes(cur)) $('ng-unit').value = M.unitOf(e.target.value); } };
 }
 function accountDialog() {
   const r = S.me.role;
@@ -797,13 +871,14 @@ document.addEventListener('click', async e => {
   if (a === 'by') return openPick('by', d.c, +d.r);
   if (a === 'll') return openPick('ll', d.c, +d.r);
   if (a === 'copy') return copyText(d.t);
-  if (a === 'upload') { const f = $('file'); f.onchange = () => { if (f.files[0]) readFile(f.files[0]); f.value = ''; }; f.click(); return; }
-  if (a === 'savenames') return saveNames($('names').value.split('\n'));
+  if (a === 'dPlayers') return playersDialog();
+  if (a === 'dFormat') return formatDialog();
+  if (a === 'dMore') return moreDialog();
+  if (a === 'pool') { const gg = curGame(); if (gg) { POOLV[gg.id] = (d.v === 'all' || d.v === 'f') ? d.v : +d.v; renderAll(); } return; }
   if (a === 'shuffle') return shuffle();
-  if (a === 'reset') { if (g && confirm('Clear all results (and award winners) of this game?')) mutate(x => { M.resetAll(x); x.aw = {}; return [{ kind: 'reset', text: 'All results were cleared.' }]; }); return; }
   if (a === 'pdf1') return pdf([g]);
   if (a === 'pdfall') return pdf(S.games);
-  if (a === 'delgame') { if (g && confirm('Delete “' + g.name + '”? It moves to Admin → Removed games and can be restored.')) { if (await adminCall('/api/game/' + g.id + '/delete', {}, 'Game removed. You can restore it from the Admin tab.')) { CUR = (S.games[0] || {}).id || '__admin'; renderAll(); } } return; }
+  if (a === 'delgame') return deleteGame();
   if (a === 'restore') return adminCall('/api/game/' + d.id + '/restore', {}, 'Game restored.');
   if (a === 'purge') { if (confirm('Delete this game forever? This cannot be undone.')) adminCall('/api/game/' + d.id + '/purge', {}, 'Deleted forever.'); return; }
   if (a === 'newkey') { if (confirm('Make a new link for this game? The old link will stop working.')) adminCall('/api/game/' + d.id + '/newkey', {}, 'New link created.'); return; }
