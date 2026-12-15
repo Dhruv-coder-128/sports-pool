@@ -75,10 +75,13 @@ function toast(text, opt = {}) {
   el.className = 'toast' + (opt.err ? ' err' : '');
   el.innerHTML = (opt.title ? '<b>' + esc(opt.title) + '</b>' : '') + '<small>' + esc(text) + '</small>';
   if (!opt.title) el.innerHTML = esc(text);
+  const x = document.createElement('button'); x.className = 'tx'; x.setAttribute('aria-label', 'Close'); x.innerHTML = '&times;';
+  x.onclick = ev => { ev.stopPropagation(); el.remove(); };
+  el.appendChild(x);
   el.onclick = () => { el.remove(); if (opt.gid) goGame(opt.gid); };
   $('toasts').appendChild(el);
-  while ($('toasts').children.length > 4) $('toasts').firstChild.remove();
-  setTimeout(() => el.remove(), opt.err ? 8000 : 7000);
+  while ($('toasts').children.length > 2) $('toasts').firstChild.remove();
+  setTimeout(() => el.remove(), opt.err ? 8000 : 4500);
 }
 let actx = null;
 function beep() {
@@ -98,12 +101,20 @@ async function sysNotify(title, body, gid) {
     else new Notification(title, { body });
   } catch (e) { }
 }
+let evBuf = [], evTimer = null;
 function onEvent(e) {
-  const title = (e.g ? e.g + ' · ' : '') + e.by;
-  toast(e.text, { title, gid: e.gid });
-  beep();
-  try { navigator.vibrate && navigator.vibrate(150); } catch (x) { }
-  sysNotify(title, e.text, e.gid);
+  evBuf.push(e);
+  if (evTimer) return;
+  evTimer = setTimeout(() => {   // several updates in a burst show as ONE alert
+    const b = evBuf; evBuf = []; evTimer = null;
+    const last = b[b.length - 1], one = b.length === 1;
+    const title = one ? (last.g ? last.g + ' · ' : '') + last.by : b.length + ' new updates';
+    const text = one ? last.text : last.text + ' (+' + (b.length - 1) + ' more, see the bell)';
+    toast(text, { title, gid: one ? last.gid : null });
+    beep();
+    try { navigator.vibrate && navigator.vibrate(150); } catch (x) { }
+    sysNotify(title, text, one ? last.gid : 'multi');
+  }, 1500);
 }
 
 /* ---------------- state loading ---------------- */
