@@ -24,6 +24,9 @@ const IC = {
   shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
   send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
   back: '<path d="m15 18-6-6 6-6"/>',
+  play: '<polygon points="6 3 20 12 6 21 6 3"/>',
+  alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/>',
+  image: '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>',
   home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>'
 };
 const ic = (n, sz = 18) => '<svg class="ic" width="' + sz + '" height="' + sz + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IC[n] + '</svg>';
@@ -71,27 +74,37 @@ async function api(method, path, body) {
 }
 
 /* ---------------- toasts, sound, system notifications ---------------- */
+const EV = {
+  result: { ic: 'check', t: 'Result' }, score: { ic: 'check', t: 'Score' },
+  champ: { ic: 'trophy', t: 'Champion' }, award: { ic: 'trophy', t: 'Award' }, pool: { ic: 'trophy', t: 'Pool winner' },
+  live: { ic: 'play', t: 'Now playing' }, draw: { ic: 'shuffle', t: 'New draw' },
+  names: { ic: 'users', t: 'Players' }, created: { ic: 'plus', t: 'New game' }, restored: { ic: 'reset', t: 'Restored' },
+  settings: { ic: 'sliders', t: 'Settings' }, reset: { ic: 'reset', t: 'Reset' }, deleted: { ic: 'trash', t: 'Removed' },
+  multi: { ic: 'bell', t: 'Updates' }, err: { ic: 'alert', t: 'Problem' }, info: { ic: 'bell', t: 'Update' }
+};
+const evOf = k => EV[k] ? k : 'info';
+const evIcon = k => '<span class="kic k-' + evOf(k) + '">' + ic(EV[evOf(k)].ic, 17) + '</span>';
 function toast(text, opt = {}) {
   const el = document.createElement('div');
-  el.className = 'toast' + (opt.err ? ' err' : '');
-  el.innerHTML = (opt.title ? '<b>' + esc(opt.title) + '</b>' : '') + '<small>' + esc(text) + '</small>';
-  if (!opt.title) el.innerHTML = esc(text);
+  const k = opt.err ? 'err' : opt.kind ? evOf(opt.kind) : '';
+  el.className = 'toast' + (k ? ' k-' + k : '');
+  el.innerHTML = (k ? evIcon(k) : '') + '<div class="kbd">' + (opt.title ? '<b>' + esc(opt.title) + '</b>' : '') + '<small>' + esc(text) + '</small>' + (opt.by ? '<i>' + esc(opt.by) + '</i>' : '') + '</div>';
   const x = document.createElement('button'); x.className = 'tx'; x.setAttribute('aria-label', 'Close'); x.innerHTML = '&times;';
   x.onclick = ev => { ev.stopPropagation(); el.remove(); };
   el.appendChild(x);
   el.onclick = () => { el.remove(); if (opt.gid) goGame(opt.gid); };
   $('toasts').appendChild(el);
   while ($('toasts').children.length > 2) $('toasts').firstChild.remove();
-  setTimeout(() => el.remove(), opt.err ? 8000 : 4500);
+  setTimeout(() => el.remove(), opt.err ? 8000 : opt.kind === 'champ' ? 9000 : 4500);
 }
 let actx = null;
-function beep() {
+function beep(kind) {
   if (!PREFS.sound) return;
   try {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
     const o = actx.createOscillator(), g = actx.createGain();
-    o.type = 'sine'; o.frequency.value = 880; g.gain.value = .08;
-    o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + .18);
+    o.type = 'sine'; o.frequency.value = kind === 'champ' ? 1175 : kind === 'live' ? 660 : 880; g.gain.value = .08;
+    o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + (kind === 'champ' ? .45 : .18));
   } catch (e) { }
 }
 async function sysNotify(title, body, gid) {
@@ -108,12 +121,13 @@ function onEvent(e) {
   if (evTimer) return;
   evTimer = setTimeout(() => {   // several updates in a burst show as ONE alert
     const b = evBuf; evBuf = []; evTimer = null;
-    const last = b[b.length - 1], one = b.length === 1;
-    const title = one ? (last.g ? last.g + ' · ' : '') + last.by : b.length + ' new updates';
+    const last = b.find(x => x.kind === 'champ') || b[b.length - 1], one = b.length === 1;
+    const kinds = new Set(b.map(x => evOf(x.kind))), kind = one ? evOf(last.kind) : kinds.size === 1 ? [...kinds][0] : (kinds.has('champ') ? 'champ' : 'multi');
+    const title = (one || kind === 'champ') ? EV[kind].t + (last.g ? ' · ' + last.g : '') : b.length + ' new updates';
     const text = one ? last.text : last.text + ' (+' + (b.length - 1) + ' more, see the bell)';
-    toast(text, { title, gid: one ? last.gid : null });
-    beep();
-    try { navigator.vibrate && navigator.vibrate(150); } catch (x) { }
+    toast(text, { title, kind, by: one ? 'by ' + last.by : '', gid: one ? last.gid : null });
+    beep(kind);
+    try { navigator.vibrate && navigator.vibrate(kind === 'champ' ? [200, 100, 200] : 150); } catch (x) { }
     sysNotify(title, text, one ? last.gid : 'multi');
   }, 1500);
 }
@@ -152,7 +166,7 @@ function applyState(s) {
     loaded = true;
     if (S.me.role === 'head' && game(S.me.gid) && !new URLSearchParams(location.search).has('keep')) CUR = S.me.gid;
   }
-  if (!(CUR === '__home' || (CUR === '__admin' && isAdmin()) || game(CUR))) CUR = '__home';
+  if (!(CUR === '__home' || ((CUR === '__admin' || CUR === '__fame') && isAdmin()) || game(CUR))) CUR = '__home';
   safeRender();
 }
 function connect() {
@@ -421,6 +435,7 @@ function renderAll() {
   const g = curGame();
   if (CUR === '__home') $('main').innerHTML = homeHtml();
   else if (CUR === '__admin' && isAdmin()) $('main').innerHTML = adminHtml();
+  else if (CUR === '__fame' && isAdmin()) $('main').innerHTML = fameHtml();
   else if (g) { $('main').innerHTML = gameHtml(g); SEEN[g.id] = g.v; LS.set('sd_seen', SEEN); }
   else $('main').innerHTML = '<div class="card"><h3>No games yet</h3><p class="note">' + (isAdmin() ? 'Tap “+ New game” above to create the first one.' : 'The organiser has not added any games yet. This page updates by itself.') + '</p></div>';
   document.querySelectorAll('.board').forEach((b, i) => { if (scr[i]) b.scrollLeft = scr[i]; });
@@ -620,7 +635,7 @@ function findPlayer(q) {
 }
 function homeHtml() {
   const info = S.games.map(g => ({ g, pr: M.progress(g), o: M.overall(g) }));
-  let h = '<div class="pagehead"><h2>Games</h2>' + (isAdmin() ? '<div class="row"><button class="btn sm" data-act="newgame">' + ic('plus', 15) + 'New game</button><button class="btn alt sm" data-act="tab" data-id="__admin">' + ic('send', 15) + 'Share links</button></div>' : '') + '</div>';
+  let h = '<div class="pagehead"><h2>Games</h2>' + (isAdmin() ? '<div class="row"><button class="btn sm" data-act="newgame">' + ic('plus', 15) + 'New game</button><button class="btn alt sm" data-act="tab" data-id="__fame">' + ic('trophy', 15) + 'Winners</button><button class="btn alt sm" data-act="tab" data-id="__admin">' + ic('send', 15) + 'Share links</button></div>' : '') + '</div>';
   if (!S.games.length) return h + '<div class="card"><h3>No games yet</h3><p class="note">' + (isAdmin() ? 'Tap “Share links” and add your games with “Import games from file”, or tap “New game”.' : 'The organiser has not added any games yet. This page updates by itself.') + '</p></div>';
   h += '<input class="t" id="pq" placeholder="Search a player to see their games" autocomplete="off" aria-label="Search a player"><div id="pres" class="pfl"></div>';
   const card = ({ g, pr, o }) => {
@@ -661,7 +676,7 @@ function openBell() {
     '<div class="row"><label class="row" style="gap:6px"><input type="checkbox" id="psound"' + (PREFS.sound ? ' checked' : '') + '> Sound</label>' +
     (supports ? '<label class="row" style="gap:6px"><input type="checkbox" id="psys"' + (PREFS.sys && Notification.permission === 'granted' ? ' checked' : '') + '> Phone alerts</label>' : '') + '</div>' +
     '<p class="note">Phone alerts show a notification while this page is open in the background. Keep the tab or installed app open to get them.</p>' +
-    (list.length ? '<ul class="feed">' + list.map(e => '<li data-gid="' + esc(e.gid || '') + '" class="' + (prev != null && e.id > prev && e.actor !== S.me.actor ? 'new' : '') + '"><b>' + esc(e.text) + '</b><small>' + esc(e.g ? e.g + ' · ' : '') + esc(e.by) + ' · ' + ago(e.t) + '</small></li>').join('') + '</ul>' : '<p class="note">No updates yet.</p>') +
+    (list.length ? '<ul class="feed">' + list.map(e => '<li data-gid="' + esc(e.gid || '') + '" class="fe ' + (prev != null && e.id > prev && e.actor !== S.me.actor ? 'new' : '') + '">' + evIcon(e.kind) + '<div><b>' + esc(e.text) + '</b><small>' + esc((EV[evOf(e.kind)].t) + ' · ' + (e.g ? e.g + ' · ' : '')) + esc(e.by) + ' · ' + ago(e.t) + '</small></div></li>').join('') + '</ul>' : '<p class="note">No updates yet.</p>') +
     '<button class="btn alt" data-d="close">Close</button>', e => {
     const li = e.target.closest('li[data-gid]');
     if (li) { $('dlg').close(); if (li.dataset.gid) goGame(li.dataset.gid); }
@@ -680,7 +695,7 @@ function openBell() {
     LS.set('sd_prefs', PREFS);
   };
 }
-function goGame(id) { if (id !== CUR && (id === '__home' || game(id) || (id === '__admin' && isAdmin()))) { CUR = id; LS.set('sd_cur', CUR); renderAll(); scrollTo(0, 0); } }
+function goGame(id) { if (id !== CUR && (id === '__home' || game(id) || ((id === '__admin' || id === '__fame') && isAdmin()))) { CUR = id; LS.set('sd_cur', CUR); renderAll(); scrollTo(0, 0); } }
 
 /* ---------------- actions ---------------- */
 const hasRes = g => M.hasResults(g);
@@ -923,6 +938,93 @@ async function pdf(list) {
 }
 
 /* ---------------- admin actions ---------------- */
+const INK = '#13201a', GRN = '#0a7a52', PAPER = '#f7f6f2', MUTE = '#5b6a62';
+function winnersOf(g) {
+  const pr = M.progress(g); if (!pr.champ) return null;
+  const O = M.overall(g), nm = n => (n ? { n, m: (g.members && g.members[n]) || '' } : null);
+  return [nm(O.champ), g.prizes >= 2 ? nm(O.ru) : null, g.prizes >= 3 ? nm(O.third) : null].filter(Boolean);
+}
+function fitText(x, t, maxW, size, wt) {
+  const F = 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif';
+  while (size > 18) { x.font = wt + ' ' + size + 'px ' + F; if (x.measureText(t).width <= maxW) break; size -= 2; }
+  return size;
+}
+function logoMark(x, px, py, sz) {
+  x.fillStyle = '#fff'; x.beginPath(); x.roundRect(px, py, sz, sz, sz / 4); x.fill();
+  x.strokeStyle = INK; x.lineWidth = sz / 14; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath();
+  x.moveTo(px + sz * .25, py + sz * .31); x.lineTo(px + sz * .44, py + sz * .31); x.lineTo(px + sz * .44, py + sz * .69); x.lineTo(px + sz * .25, py + sz * .69);
+  x.moveTo(px + sz * .44, py + sz * .5); x.lineTo(px + sz * .66, py + sz * .5); x.stroke();
+  x.fillStyle = GRN; x.beginPath(); x.arc(px + sz * .75, py + sz * .5, sz * .08, 0, 7); x.fill();
+}
+function cardHead(x, W, label) {
+  x.fillStyle = PAPER; x.fillRect(0, 0, W, 4000);
+  x.fillStyle = INK; x.fillRect(0, 0, W, 200); logoMark(x, 80, 68, 64);
+  x.textAlign = 'left'; x.fillStyle = '#fff'; fitText(x, S.ev, 760, 38, 700); x.fillText(S.ev, 168, 108);
+  x.fillStyle = '#9fb3a8'; x.font = '500 24px Inter, system-ui, sans-serif'; x.fillText(label, 168, 148);
+}
+async function cardCanvas(g) {
+  try { await document.fonts.ready; } catch (e) { }
+  const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const x = cv.getContext('2d'), w = winnersOf(g) || []; cardHead(x, W, 'Winners');
+  x.textAlign = 'center'; x.fillStyle = INK; let sz = fitText(x, g.name, 900, 104, 700); x.fillText(g.name, W / 2, 400);
+  x.fillStyle = GRN; x.fillRect(W / 2 - 40, 440, 80, 6);
+  x.fillStyle = GRN; x.font = '650 28px Inter, system-ui, sans-serif'; x.letterSpacing = '8px'; x.fillText('WINNER', W / 2, 540); x.letterSpacing = '0px';
+  if (w[0]) {
+    x.fillStyle = INK; fitText(x, w[0].n, 900, 132, 700); x.fillText(w[0].n, W / 2, 680);
+    if (w[0].m) { x.fillStyle = MUTE; fitText(x, w[0].m, 860, 32, 500); x.fillText(w[0].m, W / 2, 740); }
+  }
+  [1, 2].forEach(i => {
+    if (!w[i]) return; const y = 880 + (i - 1) * 140;
+    x.strokeStyle = '#d9ded9'; x.lineWidth = 2; x.beginPath(); x.moveTo(140, y - 70); x.lineTo(W - 140, y - 70); x.stroke();
+    x.fillStyle = MUTE; x.font = '600 26px Inter, system-ui, sans-serif'; x.letterSpacing = '6px'; x.fillText(i === 1 ? 'RUNNER-UP' : 'THIRD PLACE', W / 2, y - 18); x.letterSpacing = '0px';
+    x.fillStyle = INK; fitText(x, w[i].n, 860, 58, 650); x.fillText(w[i].n, W / 2, y + 44);
+  });
+  x.fillStyle = MUTE; x.font = '500 30px Inter, system-ui, sans-serif'; x.fillText('Congratulations to all the players', W / 2, 1250);
+  x.fillStyle = GRN; x.fillRect(0, H - 22, W, 22);
+  return cv;
+}
+async function hallCanvas() {
+  try { await document.fonts.ready; } catch (e) { }
+  const rows = S.games.map(g => ({ g, w: winnersOf(g) })).filter(r => r.w && r.w.length);
+  const W = 1080, RH = 118, H = 300 + rows.length * RH + 110, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const x = cv.getContext('2d'); cardHead(x, W, 'Hall of fame');
+  x.fillStyle = PAPER; x.fillRect(0, 200, W, H - 200);
+  rows.forEach(({ g, w }, i) => {
+    const y = 290 + i * RH;
+    x.strokeStyle = '#d9ded9'; x.lineWidth = 2; x.beginPath(); x.moveTo(80, y + 36); x.lineTo(W - 80, y + 36); x.stroke();
+    x.textAlign = 'left'; x.fillStyle = MUTE; fitText(x, g.name, 330, 30, 650); x.fillText(g.name, 80, y + 4);
+    x.fillStyle = INK; fitText(x, w[0].n, 560, 40, 700); x.fillText(w[0].n, 440, y + 4);
+    const sub = w.slice(1).map((p, k) => (k ? '3rd ' : '2nd ') + p.n).join('   ·   ');
+    if (sub) { x.fillStyle = MUTE; fitText(x, sub, 560, 24, 500); x.fillText(sub, 440, y + 34); }
+  });
+  x.fillStyle = GRN; x.fillRect(0, H - 22, W, 22);
+  return cv;
+}
+async function shareCanvas(cv, name, save) {
+  const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+  const file = new File([blob], name.replace(/[^\w -]+/g, '') + '.png', { type: 'image/png' });
+  if (!save && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: name }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+async function cardDialog(kind, id) {
+  if (!isAdmin()) return;
+  let cv, name;
+  if (kind === 'hall') { cv = await hallCanvas(); name = 'Hall of fame'; } else { const g = game(id); if (!g || !winnersOf(g)) return; cv = await cardCanvas(g); name = g.name + ' winners'; }
+  openDlg('<h3>' + esc(name) + '</h3><img class="cardimg" alt="' + esc(name) + '" src="' + cv.toDataURL('image/png') + '"><div class="row" style="margin-top:12px"><button class="btn" data-d="share">' + ic('send', 16) + 'Share</button><button class="btn alt" data-d="save">Save image</button><button class="btn alt" data-d="close">Close</button></div>', async e => {
+    const b = e.target.closest('[data-d]'); if (!b) return;
+    if (b.dataset.d === 'share') await shareCanvas(cv, name, false);
+    if (b.dataset.d === 'save') await shareCanvas(cv, name, true);
+  });
+}
+function fameHtml() {
+  const rows = S.games.map(g => ({ g, w: winnersOf(g) })).filter(r => r.w);
+  let h = '<div class="pagehead"><h2>Winners</h2>' + (rows.length ? '<button class="btn sm" data-act="wcard" data-k="hall">' + ic('image', 15) + 'Share all winners</button>' : '') + '</div><p class="note">Only you (admin) can see this page. Make a picture of the winners and share it on WhatsApp.</p>';
+  if (!rows.length) return h + '<div class="card"><p class="note" style="margin:0">No game has finished yet. Winners will appear here as games end.</p></div>';
+  return h + '<div class="gcards">' + rows.map(({ g, w }) => '<div class="gcard"><div class="gc-top"><h4>' + esc(g.name) + '</h4></div><div class="gc-pod">' + w.map((p, i) => '<div class="rk' + (i ? '' : ' r1') + '"><em>' + (i + 1) + '</em>' + esc(p.n) + (p.m ? ' <small class="mem">' + esc(p.m) + '</small>' : '') + '</div>').join('') + '</div><div class="row"><button class="btn sm" data-act="wcard" data-k="game" data-id="' + esc(g.id) + '">' + ic('image', 15) + 'Winner card</button></div></div>').join('') + '</div>';
+}
 async function adminCall(path, body, okMsg) {
   try { await api('POST', path, body || {}); if (okMsg) toast(okMsg); await refresh(); return true; }
   catch (e) { toast(e.message, { err: true }); return false; }
@@ -1024,6 +1126,7 @@ document.addEventListener('click', async e => {
   if (a === 'bz') return actBronze(+d.i);
   if (a === 'help') return helpDialog();
   if (a === 'manage') return manageDialog();
+  if (a === 'wcard') return cardDialog(d.k, d.id);
   if (a === 'import') { const f = $('imp-file'); if (f) f.click(); return; }
   if (a === 'call') return actCall(d.c, +d.r, +d.m);
   if (a === 'pp') return actPostpone(d.c, +d.r, +d.m);
