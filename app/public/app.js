@@ -13,10 +13,12 @@ const rawSet = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.r
 /* ---------------- state ---------------- */
 let S = { rev: 0, ev: 'Sports Day', me: { role: 'viewer', actor: 'viewer' }, games: [], trash: [], feed: [] };
 let KEY = rawGet('sd_key');
-let CUR = LS.get('sd_cur', '');
+let CUR = LS.get('sd_cur', '__home');
 let VIEW = LS.get('sd_view', innerWidth < 700 ? 'list' : 'tree');
 let Z = +LS.get('sd_zoom', 0) || (innerWidth < 600 ? .8 : 1);
 let PREFS = Object.assign({ sound: true, sys: false }, LS.get('sd_prefs', {}));
+let THEME = LS.get('sd_theme', 'dark');
+document.documentElement.dataset.theme = THEME;
 let SEEN = LS.get('sd_seen', null);
 let READ = LS.get('sd_read', null);
 let toasted = null, loaded = false, connected = false;
@@ -115,7 +117,7 @@ function applyState(s) {
     loaded = true;
     if (S.me.role === 'head' && game(S.me.gid) && !new URLSearchParams(location.search).has('keep')) CUR = S.me.gid;
   }
-  if (CUR !== '__admin' || !isAdmin()) { if (!game(CUR)) CUR = (S.games[0] || {}).id || (isAdmin() ? '__admin' : ''); }
+  if (!(CUR === '__home' || (CUR === '__admin' && isAdmin()) || game(CUR))) CUR = '__home';
   safeRender();
 }
 function connect() {
@@ -379,7 +381,8 @@ function renderAll() {
   const tabsL = $('tabs').scrollLeft;
   renderHead();
   const g = curGame();
-  if (CUR === '__admin' && isAdmin()) $('main').innerHTML = adminHtml();
+  if (CUR === '__home') $('main').innerHTML = homeHtml();
+  else if (CUR === '__admin' && isAdmin()) $('main').innerHTML = adminHtml();
   else if (g) { $('main').innerHTML = gameHtml(g); SEEN[g.id] = g.v; LS.set('sd_seen', SEEN); }
   else $('main').innerHTML = '<div class="card"><h3>No games yet</h3><p class="note">' + (isAdmin() ? 'Tap “+ New game” above to create the first one.' : 'The organiser has not added any games yet. This page updates by itself.') + '</p></div>';
   document.querySelectorAll('.board').forEach((b, i) => { if (scr[i]) b.scrollLeft = scr[i]; });
@@ -387,7 +390,7 @@ function renderAll() {
 }
 function renderHead() {
   const admin = isAdmin();
-  if (!(document.activeElement && document.activeElement.id === 'ev' && admin)) $('evwrap').innerHTML = admin ? '<input id="ev" aria-label="Event name" value="' + esc(S.ev) + '">' : '<h1>' + esc(S.ev) + '</h1>';
+  if (!(document.activeElement && document.activeElement.id === 'ev' && admin)) $('evwrap').innerHTML = '<span class="evk">Live scoreboard</span>' + (admin ? '<input id="ev" aria-label="Event name" value="' + esc(S.ev) + '">' : '<h1>' + esc(S.ev) + '</h1>');
   document.title = (unreadCount() ? '(' + unreadCount() + ') ' : '') + S.ev;
   const n = unreadCount(); $('bdg').hidden = !n; $('bdg').textContent = n > 99 ? '99+' : n;
   let role;
@@ -395,7 +398,7 @@ function renderHead() {
   else if (S.me.role === 'head') role = 'You are the head of <b>' + esc((game(S.me.gid) || {}).name || 'a game') + '</b> — you can update only that game; everyone else gets notified. <button class="lnk" data-act="signout">Sign out</button>';
   else role = 'View only. Game head or admin? <button class="lnk" data-act="code">Enter your code</button>';
   $('role').innerHTML = role;
-  $('tabs').innerHTML = S.games.map(g => {
+  $('tabs').innerHTML = '<button role="tab" data-act="tab" data-id="__home" aria-selected="' + (CUR === '__home') + '">🏠 Overview</button>' + S.games.map(g => {
     const dot = g.id !== CUR && SEEN && SEEN[g.id] != null && g.v > SEEN[g.id];
     return '<button role="tab" data-act="tab" data-id="' + esc(g.id) + '" aria-selected="' + (g.id === CUR) + '">' + esc(g.name) + (S.me.gid === g.id ? ' ★' : '') + (dot ? '<span class="nd"></span>' : '') + '</button>';
   }).join('') + (admin ? '<button class="add" data-act="newgame">+ New game</button><button role="tab" data-act="tab" data-id="__admin" aria-selected="' + (CUR === '__admin') + '">⚙ Admin</button>' : '');
@@ -423,8 +426,8 @@ function gameHtml(g) {
   let h = '<div class="top"><div style="flex:1 1 300px">' +
     (ed ? '<input id="gname" data-f="name" aria-label="Game name" value="' + esc(g.name) + '" maxlength="40">' : '<h2 class="gtitle">' + esc(g.name) + '</h2>') +
     '<div class="sub">' + n + ' ' + plural(g, n) + ' · ' + pr.done + '/' + pr.total + ' matches played' + (O.P ? ' · ' + O.P.pools.length + ' pools' : '') + '</div>' +
-    '<div style="margin-top:6px">' + (pr.champ ? '<span class="chip done">✅ Completed</span>' : '<span class="chip">In progress</span>') + (ed ? '' : '<span class="chip view">View only</span>') + (g.head ? '<span class="chip">Head: ' + esc(g.head) + '</span>' : '') + '</div></div>' +
-    '<div class="pod">' + M.podium(g, O.B).map(([l, x], i) => '<div class="' + (i ? '' : 'g1') + '"><small>' + esc(l) + '</small><b>' + (x ? esc(x) : '—') + '</b></div>').join('') + '</div></div>';
+    '<div style="margin-top:6px">' + (pr.champ ? '<span class="chip done">✅ Completed</span>' : pr.done ? '<span class="chip live">● Live</span>' : '<span class="chip">Not started</span>') + (ed ? '' : '<span class="chip view">View only</span>') + (g.head ? '<span class="chip">Head: ' + esc(g.head) + '</span>' : '') + '</div></div>' +
+    '<div class="pod">' + M.podium(g, O.B).map(([l, x], i) => '<div class="' + (i ? '' : 'g1') + '"><small>' + ({ Winner: '🥇', Gold: '🥇', 'Runner-up': '🥈', Silver: '🥈', Bronze: '🥉' }[l] || '') + ' ' + esc(l) + '</small><b>' + (x ? esc(x) : '—') + '</b></div>').join('') + '</div></div>';
   const awardsH = g.awards.length ? '<div class="card"><h3>🏅 Awards</h3><div class="aw" style="margin-top:0">' + g.awards.map((a, i) => '<div><label class="f" for="aw' + i + '">' + esc(a) + '</label>' + (ed ? '<input class="t" id="aw' + i + '" data-f="aw" data-a="' + esc(a) + '" value="' + esc(g.aw[a] || '') + '" placeholder="Enter name" maxlength="60">' : '<b>' + (g.aw[a] ? esc(g.aw[a]) : '—') + '</b>') + '</div>').join('') + '</div></div>' : '';
   const tabsV = [['list', 'Matches'], ['tree', 'Bracket']].concat(ed ? [['set', '⚙ Settings']] : []);
   h += '<div class="seg" role="group" aria-label="View">' + tabsV.map(([v, t]) => '<button data-act="view" data-v="' + v + '" aria-pressed="' + (viewNow === v) + '">' + t + '</button>').join('') + '</div>';
@@ -523,6 +526,25 @@ function settingsHtml(g) {
   return h;
 }
 
+function homeHtml() {
+  const info = S.games.map(g => { const pr = M.progress(g), o = M.overall(g); return { g, pr, o }; });
+  const tot = info.reduce((a, x) => a + x.pr.total, 0), dn = info.reduce((a, x) => a + x.pr.done, 0);
+  const comp = info.filter(x => x.pr.champ).length, live = info.filter(x => !x.pr.champ && x.pr.done).length;
+  const players = info.reduce((a, x) => a + x.g.names.length, 0);
+  let h = '<div class="stats"><div class="stat"><b>' + S.games.length + '</b><span>Games</span></div><div class="stat"><b>' + live + '</b><span>Live now</span></div><div class="stat"><b>' + comp + '</b><span>Completed</span></div><div class="stat"><b>' + dn + '/' + tot + '</b><span>Matches played</span></div><div class="stat"><b>' + players + '</b><span>Entries</span></div></div>';
+  if (!S.games.length) return h + '<div class="card"><h3>No games yet</h3><p class="note">' + (isAdmin() ? 'Tap “+ New game” above to create the first one.' : 'The organiser has not added any games yet. This page updates by itself.') + '</p></div>';
+  h += '<h3 class="sec">All games</h3><div class="gcards">' + info.map(({ g, pr, o }) => {
+    const pct = pr.total ? Math.round(pr.done * 100 / pr.total) : 0;
+    const st = pr.champ ? ['done', 'Completed'] : pr.done ? ['live', 'Live'] : ['new', 'Not started'];
+    const dot = SEEN && SEEN[g.id] != null && g.v > SEEN[g.id];
+    const pod = pr.champ ? '🥇 ' + esc(o.champ) + (o.ru ? '<span>🥈 ' + esc(o.ru) + (o.third ? ' · 🥉 ' + esc(o.third) : '') + '</span>' : '') : '<span>Winner not decided yet</span>';
+    return '<button class="gcard" data-act="tab" data-id="' + esc(g.id) + '">' + (dot ? '<i class="nd2"></i>' : '') + '<div class="gc-top"><h4>' + esc(g.name) + '</h4><span class="st ' + st[0] + '">' + st[1] + '</span></div><div class="gc-meta">' + g.names.length + ' ' + plural(g, g.names.length) + (g.head ? ' · Head: ' + esc(g.head) : '') + '</div><div class="bar"><i style="width:' + pct + '%"></i></div><div class="gc-prog">' + pr.done + '/' + pr.total + ' matches · ' + pct + '%</div><div class="gc-pod">' + pod + '</div></button>';
+  }).join('') + '</div>';
+  const recent = S.feed.slice().reverse().slice(0, 10);
+  h += '<h3 class="sec">Latest updates</h3>' + (recent.length ? '<ul class="feed all">' + recent.map(e => '<li data-act="tab" data-id="' + esc(e.gid || '__home') + '"><b>' + esc(e.text) + '</b><small>' + esc(e.g ? e.g + ' · ' : '') + esc(e.by) + ' · ' + ago(e.t) + '</small></li>').join('') + '</ul>' : '<p class="note">No updates yet. Results will show up here live.</p>');
+  return h;
+}
+
 function adminHtml() {
   const base = location.origin;
   let h = '<button class="btn gold" data-act="newgame" style="width:100%">+ New game</button><div class="card"><h3>Invite game heads</h3><p class="note">Every game has its own private link. Whoever opens it can update only that game, and everyone else gets a live notification. Share the view-only link with everybody else.</p>';
@@ -571,7 +593,7 @@ function openBell() {
     LS.set('sd_prefs', PREFS);
   };
 }
-function goGame(id) { if (id !== CUR && (game(id) || (id === '__admin' && isAdmin()))) { CUR = id; LS.set('sd_cur', CUR); renderAll(); scrollTo(0, 0); } }
+function goGame(id) { if (id !== CUR && (id === '__home' || game(id) || (id === '__admin' && isAdmin()))) { CUR = id; LS.set('sd_cur', CUR); renderAll(); scrollTo(0, 0); } }
 
 /* ---------------- actions ---------------- */
 const hasRes = g => M.hasResults(g);
@@ -730,6 +752,7 @@ document.addEventListener('click', async e => {
   if (el.tagName === 'A') return;
   if (a === 'tab') { goGame(d.id); return; }
   if (a === 'bell') return openBell();
+  if (a === 'theme') { THEME = THEME === 'dark' ? 'light' : 'dark'; LS.set('sd_theme', THEME); document.documentElement.dataset.theme = THEME; return; }
   if (a === 'newgame') return newGameDialog();
   if (a === 'code') return codeDialog();
   if (a === 'signout') { if (confirm('Sign out on this device?')) { KEY = ''; rawSet('sd_key', ''); toasted = null; loaded = false; CUR = ''; await refresh(); } return; }
