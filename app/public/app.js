@@ -217,7 +217,7 @@ function actWin(c, r, m, k) {
     M.clearFrom(st, r + 1); delete st.ll[r + 1];
     poolFix(g, g0, c);
     const win = rd.slots[mm.gr[k]].name, others = mm.gr.filter((x, i) => i !== k).map(x => rd.slots[x].name);
-    const where = ctxLabel(g, c) + ' · ' + rname(rd.slots.length, r) + ' · M' + mm.no + (mm.gr.length === 3 ? '–' + (mm.no + 1) : '');
+    const where = ctxLabel(g, c) + ' · ' + rname(rd.slots.length, r) + ' · M' + mm.no + (mm.span > 1 ? '–' + (mm.no + mm.span - 1) : '');
     const sc = st.sc[key] ? ' (' + st.sc[key] + ')' : '';
     const notes = [{ kind: 'result', text: was === k ? where + ': result removed (' + win + ' vs ' + others.join(' & ') + ')' : where + ': ' + win + ' beat ' + others.join(' & ') + sc }];
     return notes.concat(champNotes(g, g0, c));
@@ -324,7 +324,7 @@ function layout(g, B, exp, ed) {
       const m = R[r - 1].mt[i], ys = m.gr.map(k => pos[(r - 1) + '-' + k] + TOP + BH / 2), mx = x - G / 2;
       ys.forEach(yy => seg.push([x - G, yy, mx, yy]));
       seg.push([mx, Math.min(...ys), mx, Math.max(...ys)], [mx, y + BH / 2, x, y + BH / 2]);
-      T(x - G + 3, Math.min(...ys) - 5, m.bye ? 'BYE' : 'M' + m.no + (m.gr.length === 3 ? '–' + (m.no + 1) : ''), { size: 11 });
+      T(x - G + 3, Math.min(...ys) - 5, m.bye ? 'BYE' : 'M' + m.no + (m.span > 1 ? '–' + (m.no + m.span - 1) : ''), { size: 11 });
     }
     const last = r === R.length - 1, mi = last ? -1 : rd.mt.findIndex(m => m.gr.includes(i)), m = mi >= 0 ? rd.mt[mi] : null, k = m ? m.gr.indexOf(i) : -1;
     const b = { t: 'box', x: x + 1, y, w: W, h: BH, fill: 'box', stroke: 'line', tc: 'ink', fw: 600, txt: s.name || '', italic: false, dash: false };
@@ -332,7 +332,7 @@ function layout(g, B, exp, ed) {
     if (m && m.bye) {
       b.tag = 'BYE';
       if (rd.bye && !rd.bye.resolved) { b.dash = true; b.tc = 'mute'; b.tag = 'BYE?'; } else if (m.w != null) { b.fill = 'win'; b.stroke = 'gold'; b.fw = 700; }
-      if (!exp && ed && rd.bye && rd.bye.known) b.hit = { act: 'by', r };
+      if (!exp && ed && rd.bye && rd.bye.known && m.auto) b.hit = { act: 'by', r };
     } else {
       if (m && m.w != null) { if (m.w === k) { b.fill = 'win'; b.stroke = 'gold'; b.fw = 700; } else { b.tc = 'faint'; b.stroke = 'faint'; b.strike = true; } }
       if (s.ll) b.tag = 'Lucky loser';
@@ -452,12 +452,13 @@ function gameHtml(g) {
   const stTxt = pr.champ ? '<span class="chip done">' + ic('check', 14) + 'Completed</span>' : pr.done ? '<span class="chip live">Live</span>' : '<span class="chip">Not started</span>';
   let h = '<div class="top"><div style="flex:1 1 300px">' +
     (ed ? '<input id="gname" data-f="name" aria-label="Game name" value="' + esc(g.name) + '" maxlength="40">' : '<h2 class="gtitle">' + esc(g.name) + '</h2>') +
-    '<div class="sub">' + n + ' ' + plural(g, n) + ' · ' + pr.done + ' of ' + pr.total + ' matches played' + (O.P ? ' · ' + O.P.pools.length + ' pools' : '') + '</div>' +
+    '<div class="sub">' + n + ' ' + plural(g, n) + ' · ' + pr.done + ' of ' + pr.total + (g.format === 'time' ? (g.tdir === 'high' ? ' scores entered' : ' times entered') : ' matches played') + (O.P ? ' · ' + O.P.pools.length + ' pools' : '') + '</div>' +
     '<div class="meta">' + stTxt + (g.head ? '<span>Head: ' + esc(g.head) + '</span>' : '') + (ed ? '' : '<span>View only</span>') + '</div></div>' +
     '<div class="pod">' + M.podium(g, O.B).map(([l, x], i) => '<div class="' + (i ? '' : 'g1') + '"><small><em>' + (i + 1) + '</em>' + esc(l) + '</small><b>' + (x ? esc(x) : '—') + '</b></div>').join('') + '</div></div>';
   const awardsH = g.awards.length ? '<div class="card"><h3>' + ic('trophy', 18) + 'Awards</h3><div class="aw" style="margin-top:0">' + g.awards.map((a, i) => '<div><label class="f" for="aw' + i + '">' + esc(a) + '</label>' + (ed ? '<input class="t" id="aw' + i + '" data-f="aw" data-a="' + esc(a) + '" value="' + esc(g.aw[a] || '') + '" placeholder="Enter name" maxlength="60">' : '<b>' + (g.aw[a] ? esc(g.aw[a]) : '—') + '</b>') + '</div>').join('') + '</div></div>' : '';
+  if (g.format === 'time') { h += '<div class="toolbar"><span></span><button class="btn alt sm" data-act="pdf1">' + ic('file', 15) + 'PDF</button></div>' + (ed ? actionsHtml(g) : '') + timeHtml(g, O.T, ed) + awardsH; return h; }
   h += '<div class="toolbar"><div class="seg" role="group" aria-label="View"><button data-act="view" data-v="list" aria-pressed="' + (viewNow === 'list') + '">Matches</button><button data-act="view" data-v="tree" aria-pressed="' + (viewNow === 'tree') + '">Bracket</button></div><button class="btn alt sm" data-act="pdf1">' + ic('file', 15) + 'PDF</button></div>';
-  if (ed) h += actionsHtml();
+  if (ed) h += actionsHtml(g);
   if (viewNow === 'tree') h += '<div class="zoom"><button class="btn alt" data-act="zoom" data-d="-1" aria-label="Zoom out">' + ic('minus', 18) + '</button><button class="btn alt" data-act="zoom" data-d="1" aria-label="Zoom in">' + ic('plus', 18) + '</button></div>';
   // pending bye warnings
   const pend = [];
@@ -490,22 +491,51 @@ function boardHtml(meta, B, c, ed) {
   if (viewNow === 'tree') return '<div class="board">' + toSvg(layout(meta, B, false, ed), c) + '</div>';
   return listHtml(meta, B, c, ed);
 }
+function timeHtml(g, T, ed) {
+  const hi = g.tdir === 'high', rk = {};
+  T.rows.forEach(r => { rk[r.name] = r; });
+  let o = '<div class="lst"><div class="rnd"><div class="rh"><h4>' + (hi ? 'Scores' : 'Times') + '</h4><span>' + T.done + '/' + T.n + ' entered · ' + (hi ? 'highest score wins' : 'fastest time wins') + '</span></div>';
+  g.names.forEach(n => {
+    const r = rk[n];
+    o += '<div class="m" style="display:flex;align-items:center;gap:12px"><b style="min-width:28px;text-align:center;font-variant-numeric:tabular-nums">' + (r.rank || '–') + '</b><span style="flex:1;min-width:0;font-weight:600">' + esc(n) + ((g.members && g.members[n]) ? '<small class="mem">' + esc(g.members[n]) + '</small>' : '') + '</span>' +
+      (ed ? '<input class="score" style="max-width:130px;margin:0" data-f="time" data-n="' + esc(n) + '" inputmode="decimal" placeholder="' + (hi ? 'Score' : 'm:ss.00') + '" maxlength="12" value="' + esc(r.txt) + '">' : '<b>' + (r.txt ? esc(r.txt) : '—') + '</b>') + '</div>';
+  });
+  return o + '</div></div>' + (T.done < T.n ? '<p class="note">The winner is decided once everyone has a ' + (hi ? 'score' : 'time') + '. Enter times like 1:02.5 or 58.3.</p>' : '');
+}
+function byeDialog(c) {
+  const g = curGame(); if (!g || !canEdit(g)) return;
+  const B = bracketOf(g, c), rd = B.R[0], st = stOf(g, c);
+  const names = rd.slots.map(s => s.name);
+  if (names.some(n => !n)) { openDlg('<h3>Give a bye</h3><p class="note">Finish the earlier matches first, so everyone in this round is known.</p><button class="btn alt" data-d="close">Close</button>', () => $('dlg').close()); return; }
+  const cur = new Set(st.fb || []);
+  openDlg('<h3>Give a bye</h3><p class="note">Tick anyone who should skip round 1 and go straight through. Everyone else is paired up.</p><div class="list">' + names.map((n, i) => '<label class="chkrow" style="display:flex;gap:10px;align-items:center;padding:10px 4px;min-height:44px"><input type="checkbox" data-i="' + i + '"' + (cur.has(n) ? ' checked' : '') + ' style="width:20px;height:20px"><span>' + esc(n) + '</span></label>').join('') + '</div><div class="row" style="margin-top:12px"><button class="btn" data-d="ok">Save</button><button class="btn alt" data-d="close">Cancel</button></div>', e => {
+    const b = e.target.closest('[data-d]'); if (!b) return;
+    if (b.dataset.d === 'close') return $('dlg').close();
+    if (b.dataset.d !== 'ok') return;
+    const sel = [...document.querySelectorAll('#dlg input[type=checkbox]')].filter(x => x.checked).map(x => names[+x.dataset.i]);
+    if (sel.length > names.length - 2) { toast('At least 2 must play.', { err: true }); return; }
+    if (sel.length === cur.size && sel.every(x => cur.has(x))) return $('dlg').close();
+    if (Object.keys(st.res || {}).length && !confirm('This clears the results of this bracket. Continue?')) return;
+    $('dlg').close();
+    mutate((x, x0) => { const s2 = stOf(x, c); M.clearFrom(s2, 0); s2.fb = sel; poolFix(x, x0, c); return [{ kind: 'settings', text: ctxLabel(x, c) + ': ' + (sel.length ? sel.join(', ') + (sel.length > 1 ? ' get byes' : ' gets a bye') : 'no assigned byes') }]; });
+  });
+}
 function listHtml(meta, B, c, ed) {
   let o = '<div class="lst">';
   B.R.forEach((rd, r) => {
     if (!rd.mt.length) return;
     const real = rd.mt.filter(m => !m.bye), done = real.filter(m => m.w != null).length;
-    o += '<div class="rnd"><div class="rh"><h4>' + esc(rname(rd.slots.length, r)) + '</h4><span>' + done + '/' + real.length + ' done</span></div>';
+    o += '<div class="rnd"><div class="rh"><h4>' + esc(rname(rd.slots.length, r)) + '</h4><span>' + done + '/' + real.length + ' done' + (r === 0 && ed && B.per === 2 && rd.slots.length > 2 ? ' <button class="btn sm alt" data-act="fb" data-c="' + c + '" style="margin-left:8px">Give a bye</button>' : '') + '</span></div>';
     const ll = rd.slots.find(s => s.ll);
     if (ll) o += '<div class="llrow"><span class="tag ll">Lucky loser</span> ' + (ll.name ? '<b>' + esc(ll.name) + '</b>' : '<i class="note">not chosen yet</i>') + (ed ? ' <button class="btn sm alt" data-act="ll" data-c="' + c + '" data-r="' + r + '">' + (ll.name ? 'Change' : 'Choose') + '</button>' : '') + '</div>';
     rd.mt.forEach((m, mi) => {
       if (m.bye) {
-        const s = rd.slots[m.gr[0]], ok = rd.bye.resolved;
-        o += '<div class="m byeM"><span class="tag">BYE</span>' + (ok ? '<b>' + esc(s.name) + '</b> goes straight through' : '<i class="note">The bye has not been chosen yet</i>') + (ed && rd.bye.known ? ' <button class="btn sm alt" data-act="by" data-c="' + c + '" data-r="' + r + '">' + (ok ? 'Change' : 'Choose') + '</button>' : '') + '</div>';
+        const s = rd.slots[m.gr[0]], ok = m.forced || rd.bye.resolved;
+        o += '<div class="m byeM"><span class="tag">BYE</span>' + (ok ? '<b>' + esc(s.name) + '</b>' + (m.forced ? ' has a bye (assigned)' : ' goes straight through') : '<i class="note">The bye has not been chosen yet</i>') + (ed && m.auto && rd.bye.known ? ' <button class="btn sm alt" data-act="by" data-c="' + c + '" data-r="' + r + '">' + (ok ? 'Change' : 'Choose') + '</button>' : '') + '</div>';
         return;
       }
       const key = r + '-' + mi, st = ctxSt(c), sc = st && st.sc ? st.sc[key] : '';
-      o += '<div class="m' + (m.ready ? '' : ' wait') + '"><div class="mt"><span>M' + m.no + (m.gr.length === 3 ? '–' + (m.no + 1) + ' · 3-way' : '') + '</span>' + (m.w != null ? '<span class="done">' + ic('check', 14) + 'Done</span>' : '') + '</div><div class="sides">' +
+      o += '<div class="m' + (m.ready ? '' : ' wait') + '"><div class="mt"><span>M' + m.no + (m.span > 1 ? '–' + (m.no + m.span - 1) : '') + (m.gr.length > 2 ? ' · ' + m.gr.length + '-way' : '') + '</span>' + (m.w != null ? '<span class="done">' + ic('check', 14) + 'Done</span>' : '') + '</div><div class="sides">' +
         m.gr.map((si, k) => {
           const s = rd.slots[si], label = s.name || s.ph || 'TBD', cls = m.w != null ? (m.w === k ? ' w' : ' l') : (s.name ? '' : ' ph');
           return (k ? '<span class="vs">vs</span>' : '') + '<button class="side' + cls + '" ' + (ed && m.ready ? '' : 'disabled ') + 'data-act="win" data-c="' + c + '" data-r="' + r + '" data-m="' + mi + '" data-k="' + k + '"><span>' + esc(label) + ((meta.members && s.name && meta.members[s.name]) ? '<small class="mem">' + esc(meta.members[s.name]) + '</small>' : '') + '</span>' + (s.ll ? '<i>LL</i>' : '') + (m.w === k ? ic('check', 18) : '') + '</button>';
@@ -661,12 +691,13 @@ function setField(el) {
   if (f === 'aw') return mutate(x => { const a = el.dataset.a, nv = M.str(v, 60); if ((x.aw[a] || '') === nv) return false; if (nv) x.aw[a] = nv; else delete x.aw[a]; return nv ? [{ kind: 'award', text: a + ': ' + nv }] : []; }, true);
   if (f === 'pcourt') return mutate(x => { x.poolCourts[el.dataset.p] = +v; return []; });
   if (f === 'headof') return mutateG(el.dataset.id, x => { x.head = M.str(v, 40); return []; }, true);
+  if (f === 'time') return mutate((x, x0) => { x.times = x.times || {}; const n = el.dataset.n, nv = M.str(v, 12); if ((x.times[n] || '') === nv) return false; if (nv && M.parseTime(nv) == null) { toast('Enter a time like 1:02.5 or 58.3', { err: true }); el.value = x.times[n] || ''; return false; } if (nv) x.times[n] = nv; else delete x.times[n]; const notes = [{ kind: 'result', text: x.name + ': ' + n + (nv ? ' → ' + nv : ': entry removed') }]; const c0 = M.overall(x0).champ, c1 = M.overall(x).champ; if (c1 && c1 !== c0) notes.push({ kind: 'champ', text: c1 + ' won ' + x.name + '!' }); return notes; }, true);
   if (f === 'score') return actScore(el.dataset.c, +el.dataset.r, +el.dataset.m, v);
 }
 
 /* ---------------- quick-action dialogs (no settings page, no scrolling) ---------------- */
 const abtn = (act, icon, label) => '<button class="abtn" data-act="' + act + '">' + ic(icon, 20) + '<span>' + label + '</span></button>';
-const actionsHtml = () => '<div class="actions">' + abtn('dPlayers', 'users', 'Players') + abtn('shuffle', 'shuffle', 'Shuffle') + abtn('dFormat', 'grid', 'Format') + abtn('dMore', 'sliders', 'More') + '</div>';
+const actionsHtml = g => '<div class="actions">' + abtn('dPlayers', 'users', 'Players') + (g && g.format === 'time' ? '' : abtn('shuffle', 'shuffle', 'Shuffle')) + abtn('dFormat', 'grid', 'Format') + abtn('dMore', 'sliders', 'More') + '</div>';
 const selOpts = (cur, opts) => opts.map(([v, t]) => '<option value="' + v + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + esc(t) + '</option>').join('');
 
 function playersDialog() {
@@ -703,28 +734,33 @@ function formatDialog() {
   const pools = !!(g.poolSize || g.poolPattern);
   const odd = [['bye', 'Give one a bye'], ['three', 'Play one 3-way match']];
   openDlg('<h3>Format &amp; rules</h3>' +
-    '<label class="f">Format</label><select class="t" id="fm-fmt"><option value="0"' + (pools ? '' : ' selected') + '>Straight bracket (one knockout)</option><option value="1"' + (pools ? ' selected' : '') + '>Pools, then a finals</option></select>' +
+    '<label class="f">How is this game played?</label><select class="t" id="fm-mode">' + selOpts(g.format || 'knockout', [['knockout', 'Knockout — head-to-head matches'], ['multi', 'Groups — 3 to 6 play together, winner advances (Ludo)'], ['time', 'Time / score ranking — everyone plays alone (NFS)']]) + '</select>' +
+    '<div id="fm-per" hidden><label class="f">Players per table</label><select class="t" id="fm-perv">' + selOpts(g.per || 4, [[3, '3'], [4, '4'], [5, '5'], [6, '6']]) + '</select></div>' +
+    '<div id="fm-tdir" hidden><label class="f">Who wins?</label><select class="t" id="fm-tdirv">' + selOpts(g.tdir || 'low', [['low', 'Lowest time (fastest)'], ['high', 'Highest score']]) + '</select></div>' +
+    '<div id="fm-ko"><label class="f">Format</label><select class="t" id="fm-fmt"><option value="0"' + (pools ? '' : ' selected') + '>Straight bracket (one knockout)</option><option value="1"' + (pools ? ' selected' : '') + '>Pools, then a finals</option></select>' +
     '<div id="fm-pools"' + (pools ? '' : ' hidden') + '><div class="grid2 two"><div><label class="f">Pool size</label><input class="t" type="number" id="fm-size" min="2" max="128" value="' + (g.poolSize || 8) + '"></div><div><label class="f">Courts</label><input class="t" type="number" id="fm-courts" min="1" max="32" value="' + g.courts + '"></div></div>' +
     '<label class="f">Custom pool sizes (optional)</label><input class="t" id="fm-pat" placeholder="e.g. 10,10,11" value="' + esc(g.poolPattern) + '"></div>' +
     '<div class="expl" id="fm-prev"></div>' +
     '<label class="f">If round 1 has an odd number</label><select class="t" id="fm-odd0">' + selOpts(g.odd0, odd) + '</select>' +
     '<label class="f">If a later round has an odd number</label><select class="t" id="fm-oddN">' + selOpts(g.oddN, [['ll', 'Add a lucky loser']].concat(odd)) + '</select>' +
     '<label class="f">Who gets the bye / lucky loser</label><select class="t" id="fm-pick">' + selOpts(g.pick, [['random', 'Automatic random draw'], ['manual', 'The head picks']]) + '</select>' +
-    '<div class="expl" id="fm-odd"></div>' +
+    '<div class="expl" id="fm-odd"></div></div>' +
     '<div class="row" style="margin-top:14px"><button class="btn" data-d="apply">Apply</button><button class="btn alt" data-d="close">Cancel</button></div>', e => {
     if (!e.target.closest('[data-d="apply"]')) return;
     const fmt = $('fm-fmt').value === '1', size = Math.max(2, Math.min(128, +$('fm-size').value || 8));
-    const nw = { poolSize: fmt ? size : 0, poolPattern: fmt ? $('fm-pat').value.replace(/[^\d,;+ ]/g, '').trim() : '', courts: Math.max(1, Math.min(32, +$('fm-courts').value || 1)), odd0: $('fm-odd0').value, oddN: $('fm-oddN').value, pick: $('fm-pick').value };
-    const structural = nw.poolSize !== (g.poolSize || 0) || nw.poolPattern !== (g.poolPattern || '') || nw.odd0 !== g.odd0 || nw.oddN !== g.oddN;
+    const mode = $('fm-mode').value, nw = { format: mode, per: +$('fm-perv').value || 4, tdir: $('fm-tdirv').value, poolSize: fmt && mode === 'knockout' ? size : 0, poolPattern: fmt && mode === 'knockout' ? $('fm-pat').value.replace(/[^\d,;+ ]/g, '').trim() : '', courts: Math.max(1, Math.min(32, +$('fm-courts').value || 1)), odd0: $('fm-odd0').value, oddN: $('fm-oddN').value, pick: $('fm-pick').value };
+    const structural = nw.format !== (g.format || 'knockout') || (nw.format === 'multi' && nw.per !== (g.per || 4)) || (nw.format === 'time' && nw.tdir !== (g.tdir || 'low')) || nw.poolSize !== (g.poolSize || 0) || nw.poolPattern !== (g.poolPattern || '') || nw.odd0 !== g.odd0 || nw.oddN !== g.oddN;
     if (structural && !okReset(g)) return;
     $('dlg').close();
     mutate(x => {
       Object.assign(x, nw);
+      if (nw.format !== 'knockout') { x.poolSize = 0; x.poolPattern = ''; }
       if (structural) { M.resetAll(x); delete POOLV[x.id]; }
-      return [{ kind: 'settings', text: 'Format updated: ' + (nw.poolSize ? 'pools of ' + nw.poolSize + (nw.poolPattern ? ' (custom ' + nw.poolPattern + ')' : '') + ' on ' + nw.courts + ' court' + (nw.courts > 1 ? 's' : '') : 'straight bracket') + '.' + (structural ? ' Results cleared.' : '') }];
+      return [{ kind: 'settings', text: 'Format updated: ' + (nw.format === 'multi' ? 'groups of ' + nw.per : nw.format === 'time' ? (nw.tdir === 'high' ? 'score' : 'time') + ' ranking' : nw.poolSize ? 'pools of ' + nw.poolSize + (nw.poolPattern ? ' (custom ' + nw.poolPattern + ')' : '') + ' on ' + nw.courts + ' court' + (nw.courts > 1 ? 's' : '') : 'straight bracket') + '.' + (structural ? ' Results cleared.' : '') }];
     });
   });
   const update = () => {
+    const mode = $('fm-mode').value; $('fm-ko').hidden = mode !== 'knockout'; $('fm-per').hidden = mode !== 'multi'; $('fm-tdir').hidden = mode !== 'time';
     const fmt = $('fm-fmt').value === '1'; $('fm-pools').hidden = !fmt;
     const n = g.names.length, u = plural(g, n);
     let t;
@@ -775,6 +811,12 @@ async function pdf(list) {
     const { jsPDF } = window.jspdf; let doc = null;
     for (const g of list) {
       const O = M.overall(g), P = O.P;
+      if (O.T) {
+        if (!doc) doc = new jsPDF({ unit: 'mm', format: 'a4' }); else doc.addPage('a4', 'portrait');
+        doc.setFontSize(18); doc.text(String(g.name), 14, 20); doc.setFontSize(10);
+        let y = 30; O.T.rows.forEach(r => { if (y > 280) { doc.addPage('a4', 'portrait'); y = 20; } doc.text((r.rank || '-') + '.  ' + r.name + (r.txt ? '   ' + r.txt : ''), 14, y); y += 7; });
+        continue;
+      }
       if (P) {
         const per = Math.max(...P.pools.map(p => p.names.length)) <= 8 ? 2 : 1;
         for (let i = 0; i < P.pools.length; i += per) {
@@ -815,6 +857,7 @@ async function adminCall(path, body, okMsg) {
 function newGameDialog() {
   openDlg('<h3>New game</h3><label class="f" for="ng-name">Game name</label><input class="t" id="ng-name" maxlength="40" placeholder="e.g. Table Tennis">' +
     '<div class="grid2"><div><label class="f" for="ng-kind">Game type</label><select class="t" id="ng-kind"><option value="solo">Solo (individual players)</option><option value="pair">Pairs (doubles)</option><option value="team" selected>Teams</option></select></div><div><label class="f" for="ng-unit">Entries are called</label><input class="t" id="ng-unit" value="Team" maxlength="20"></div><div><label class="f" for="ng-prz">Prizes</label><select class="t" id="ng-prz"><option value="1">1 · Winner</option><option value="2">2 · Winner + Runner-up</option><option value="3">3 · Gold, Silver, Bronze</option></select></div></div>' +
+    '<label class="f" for="ng-mode">How is it played?</label><select class="t" id="ng-mode"><option value="knockout">Knockout (head-to-head)</option><option value="multi">Groups of 4 (e.g. Ludo)</option><option value="time">Time ranking (e.g. NFS)</option></select>' +
     '<label class="f" for="ng-names">Names, one per line (teams: “Name: member, member”). Or leave empty and give a number.</label><textarea id="ng-names" style="min-height:110px"></textarea>' +
     '<label class="f" for="ng-count">…or number of entries</label><input class="t" id="ng-count" type="number" min="2" max="256" value="8">' +
     '<label class="f" for="ng-head">Head of the game (optional)</label><input class="t" id="ng-head" maxlength="40">' +
@@ -822,7 +865,7 @@ function newGameDialog() {
     if (!e.target.closest('[data-d="create"]')) return;
     const kind = $('ng-kind').value, ent = parseEntries($('ng-names').value, kind);
     try {
-      const r = await api('POST', '/api/games', { name: $('ng-name').value, kind, unit: $('ng-unit').value, prizes: +$('ng-prz').value, names: ent.names, members: ent.members, count: +$('ng-count').value, head: $('ng-head').value });
+      const r = await api('POST', '/api/games', { name: $('ng-name').value, kind, format: $('ng-mode').value, per: 4, unit: $('ng-unit').value, prizes: +$('ng-prz').value, names: ent.names, members: ent.members, count: +$('ng-count').value, head: $('ng-head').value });
       $('dlg').close(); await refresh(); CUR = r.game.id; LS.set('sd_cur', CUR); renderAll();
       toast('Game created. Send its head link from the Admin tab.');
     } catch (err) { toast(err.message, { err: true }); }
@@ -868,6 +911,7 @@ document.addEventListener('click', async e => {
   if (a === 'zoom') { Z = Math.max(.5, Math.min(1.6, Math.round((Z + (+d.d) * .1) * 10) / 10)); LS.set('sd_zoom', Z); renderAll(); return; }
   if (a === 'win') return actWin(d.c, +d.r, +d.m, +d.k);
   if (a === 'bz') return actBronze(+d.i);
+  if (a === 'fb') return byeDialog(d.c);
   if (a === 'by') return openPick('by', d.c, +d.r);
   if (a === 'll') return openPick('ll', d.c, +d.r);
   if (a === 'copy') return copyText(d.t);

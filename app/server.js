@@ -37,8 +37,9 @@ function save() {
     fs.writeFileSync(tmp, JSON.stringify(db));
     fs.renameSync(tmp, DB_FILE);
   } catch (e) { console.error('local save failed', e.message); }
-  pushRemote();
+  if (remoteReady) pushRemote();
 }
+let remoteReady = false; // never write to cloud storage before the stored data has been loaded
 /* Optional free cloud storage (Upstash Redis REST). Needed on hosts whose disk is wiped on restart (Render free). */
 const R_URL = process.env.UPSTASH_REDIS_REST_URL, R_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN, R_KEY = 'sportsday:db';
 async function remote(cmd) {
@@ -49,7 +50,7 @@ async function remote(cmd) {
 }
 let rBusy = false, rDirty = false;
 async function pushRemote() {
-  if (!R_URL || !R_TOKEN) return;
+  if (!R_URL || !R_TOKEN || !remoteReady) return;
   if (rBusy) { rDirty = true; return; }
   rBusy = true;
   try { do { rDirty = false; await remote(['SET', R_KEY, JSON.stringify(db)]); } while (rDirty); }
@@ -143,7 +144,7 @@ async function api(req, res, url) {
     let names = Array.isArray(body.names) ? M.normNames(body.names) : [];
     if (names.length < 2) { const n = Math.max(2, Math.min(256, Math.trunc(+body.count) || 8)); names = Array.from({ length: n }, (_, i) => unit + ' ' + (i + 1)); }
     const id = 'g' + Date.now().toString(36) + rand(3);
-    const g = Object.assign(M.newGame(id, name, unit, 2, Math.max(1, Math.min(3, Math.trunc(+body.prizes) || 1)), { names, head: M.str(body.head, 40), kind, members: M.cleanMembers(body.members, names) }),
+    const g = Object.assign(M.newGame(id, name, unit, 2, Math.max(1, Math.min(3, Math.trunc(+body.prizes) || 1)), { names, head: M.str(body.head, 40), kind, members: M.cleanMembers(body.members, names), format: ['knockout', 'multi', 'time'].includes(body.format) ? body.format : 'knockout', per: Math.max(3, Math.min(6, Math.trunc(+body.per) || 4)), tdir: body.tdir === 'high' ? 'high' : 'low' }),
       { key: rand(12), v: 1, createdAt: Date.now(), updatedAt: Date.now(), deleted: null });
     db.games.push(g);
     addEvent(me, g, 'created', 'New game added: ' + name + ' (' + names.length + ' ' + unit.toLowerCase() + 's)');
@@ -199,8 +200,9 @@ async function boot() {
   if (R_URL && R_TOKEN) {
     try {
       const v = await remote(['GET', R_KEY]);
-      if (v) { db = JSON.parse(v); if (process.env.ADMIN_KEY) db.adminKey = process.env.ADMIN_KEY; console.log('Loaded data from cloud storage.'); }
+      if (v) { db = JSON.parse(v); if (process.env.ADMIN_KEY) db.adminKey = process.env.ADMIN_KEY; console.log('Loaded data from cloud storage.'); try { await remote(['SET', R_KEY + ':backup', v]); } catch (e) { } }
       else { console.log('Cloud storage is empty, starting fresh.'); await remote(['SET', R_KEY, JSON.stringify(db)]); }
+      remoteReady = true;
     } catch (e) { console.error('Cannot reach cloud storage, refusing to start so no data is overwritten:', e.message); process.exit(1); }
   }
   server.listen(PORT, '0.0.0.0', () => {

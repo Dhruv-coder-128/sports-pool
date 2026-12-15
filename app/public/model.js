@@ -5,7 +5,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const emptySt = () => ({ res: {}, ll: {}, by: {}, sc: {} });
+  const emptySt = () => ({ res: {}, ll: {}, by: {}, sc: {}, fb: [] });
   const clone = o => JSON.parse(JSON.stringify(o));
 
   /* ---------- deterministic "random" so every phone sees the same automatic pick ---------- */
@@ -64,6 +64,7 @@
   function build(c) {
     const st = Object.assign(emptySt(), c.st || {});
     ['res', 'll', 'by', 'sc'].forEach(k => { if (!st[k]) st[k] = {}; });
+    const per = c.per > 2 ? Math.min(6, c.per | 0) : 2;
     const odd0 = c.odd0 === 'three' ? 'three' : 'bye';
     const oddN = ['ll', 'bye', 'three'].includes(c.oddN) ? c.oddN : 'll';
     const id = c.id || 'g';
@@ -73,29 +74,42 @@
     while (slots.length > 1) {
       const L = slots.length;
       const mode = r === 0 ? odd0 : (oddN === 'll' ? 'bye' : oddN);
-      let grs = [], bye = null;
-      if (L % 2 === 0) {
-        for (let i = 0; i < L; i += 2) grs.push([i, i + 1]);
-      } else if (mode === 'three') {
-        for (let i = 0; i < L - 3; i += 2) grs.push([i, i + 1]);
-        grs.push([L - 3, L - 2, L - 1]);
+      let grs = [], bye = null, forced = [];
+      if (per > 2) {
+        const ng = Math.ceil(L / per), base = Math.floor(L / ng), ex = L % ng; let i = 0;
+        for (let k = 0; k < ng; k++) { const sz = base + (k < ex ? 1 : 0); grs.push(Array.from({ length: sz }, (_, j) => i + j)); i += sz; }
       } else {
-        const known = slots.every(s => s.name);
-        let bi = L - 1, resolved = false;
-        if (known) {
-          const names = slots.map(s => s.name), sv = st.by[r];
-          let n = null;
-          if (sv && names.includes(sv)) n = sv;
-          else if (c.pick !== 'manual') n = pickSeeded(names, [id, 'bye', r, names.join('|')].join('#'));
-          if (n) { bi = names.indexOf(n); resolved = true; }
+        if (r === 0 && Array.isArray(st.fb) && st.fb.length) {
+          const set = new Set(st.fb), f = [];
+          slots.forEach((s, i) => { if (s.name && set.has(s.name)) f.push(i); });
+          if (L - f.length >= 2) forced = f;
         }
-        bye = { idx: bi, resolved, r, known, cands: known ? slots.map(s => s.name) : [] };
-        const rest = [];
-        for (let i = 0; i < L; i++) if (i !== bi) rest.push(i);
-        for (let i = 0; i < rest.length; i += 2) grs.push([rest[i], rest[i + 1]]);
-        grs.push([bi]);
+        const idxs = [];
+        for (let i = 0; i < L; i++) if (!forced.includes(i)) idxs.push(i);
+        const Lr = idxs.length;
+        if (Lr % 2 === 0) {
+          for (let i = 0; i < Lr; i += 2) grs.push([idxs[i], idxs[i + 1]]);
+        } else if (mode === 'three') {
+          for (let i = 0; i < Lr - 3; i += 2) grs.push([idxs[i], idxs[i + 1]]);
+          grs.push([idxs[Lr - 3], idxs[Lr - 2], idxs[Lr - 1]]);
+        } else {
+          const known = idxs.every(i => slots[i].name);
+          let bi = idxs[Lr - 1], resolved = false;
+          if (known) {
+            const names = idxs.map(i => slots[i].name), sv = st.by[r];
+            let n = null;
+            if (sv && names.includes(sv)) n = sv;
+            else if (c.pick !== 'manual') n = pickSeeded(names, [id, 'bye', r, names.join('|')].join('#'));
+            if (n) { bi = idxs[names.indexOf(n)]; resolved = true; }
+          }
+          bye = { idx: bi, resolved, r, known, cands: known ? idxs.map(i => slots[i].name) : [] };
+          const rest = idxs.filter(i => i !== bi);
+          for (let i = 0; i < rest.length; i += 2) grs.push([rest[i], rest[i + 1]]);
+          grs.push([bi]);
+          if (!resolved) pend.push(r);
+        }
+        forced.forEach(i => grs.push([i]));
         grs.sort((a, b) => a[0] - b[0]);
-        if (!resolved) pend.push(r);
       }
       const mt = grs.map((gr, m) => {
         const named = gr.every(x => slots[x].name);
@@ -107,18 +121,19 @@
           w = st.res[r + '-' + m];
           if (!(ready && Number.isInteger(w) && w >= 0 && w < gr.length)) w = null;
         }
-        const o = { gr, w, no: isBye ? 0 : no, ready, bye: isBye };
-        if (!isBye) no += gr.length - 1;
+        const span = isBye ? 0 : (per > 2 ? 1 : gr.length - 1);
+        const o = { gr, w, no: isBye ? 0 : no, ready, bye: isBye, span, forced: isBye && forced.includes(gr[0]), auto: isBye && !!bye && gr[0] === bye.idx };
+        no += span;
         return o;
       });
       const next = mt.map(x => x.w != null
         ? { name: slots[x.gr[x.w]].name }
-        : { name: null, ph: x.bye ? 'Bye' : 'Winner M' + x.no + (x.gr.length === 3 ? '–' + (x.no + 1) : '') });
+        : { name: null, ph: x.bye ? 'Bye' : 'Winner M' + x.no + (x.span > 1 ? '–' + (x.no + x.span - 1) : '') });
       const losers = [];
       mt.forEach(x => { if (x.w != null && !x.bye) x.gr.forEach((s, k) => { if (k !== x.w) losers.push(slots[s].name); }); });
       const done = mt.every(x => x.w != null);
       let llSlot = false;
-      if (next.length > 1 && next.length % 2 && oddN === 'll') {
+      if (per === 2 && next.length > 1 && next.length % 2 && oddN === 'll') {
         const nr = r + 1;
         let ch = st.ll[nr];
         if (!(ch && losers.includes(ch))) {
@@ -133,13 +148,13 @@
     }
     R.push({ slots, mt: [], losers: [] });
     const F = R.length - 2;
-    const out = { R, matches: no - 1, champ: R[R.length - 1].slots[0] ? R[R.length - 1].slots[0].name || null : null, ru: null, third: null, semi: null, pend };
+    const out = { R, per, matches: no - 1, champ: R[R.length - 1].slots[0] ? R[R.length - 1].slots[0].name || null : null, ru: null, third: null, semi: null, pend };
     if (F >= 0 && R[F].slots.length === 2) {
       const m = R[F].mt[0];
       if (m && m.w != null) out.ru = R[F].slots[m.gr[1 - m.w]].name;
     }
     const Sf = F - 1;
-    if (c.prizes === 3 && Sf >= 0 && R[Sf].mt.length === 2 && R[Sf].mt.every(m => m.gr.length === 2)) {
+    if (per === 2 && c.prizes === 3 && Sf >= 0 && R[Sf].mt.length === 2 && R[Sf].mt.every(m => m.gr.length === 2)) {
       const lo = R[Sf].mt.map(m => m.w != null ? R[Sf].slots[m.gr[1 - m.w]].name : null);
       const b = st.res.bronze;
       out.semi = { lo, no, w: (Number.isInteger(b) && b >= 0 && b < 2 && lo[0] && lo[1]) ? b : null };
@@ -149,9 +164,10 @@
     return out;
   }
 
-  const cfg = (g, over) => Object.assign({ id: g.id, prizes: g.prizes, odd0: g.odd0, oddN: g.oddN, pick: g.pick, st: g.main, names: g.names }, over || {});
+  const cfg = (g, over) => Object.assign({ id: g.id, per: g.format === 'multi' ? int(g.per, 3, 6, 4) : 2, prizes: g.format === 'multi' ? 1 : g.prizes, odd0: g.odd0, oddN: g.oddN, pick: g.pick, st: g.main, names: g.names }, over || {});
 
   function buildPools(g) {
+    if (g.format === 'multi' || g.format === 'time') return null;
     const list = splitPools(g.names, g.poolSize, g.poolPattern);
     if (list.length <= 1) return null;
     const courts = Math.max(1, g.courts || 4), counts = {};
@@ -171,7 +187,29 @@
   }
 
   /* overall bracket info for a game, whatever the format */
+  /* time / score ranking (NFS etc.): low time wins unless tdir = 'high' */
+  function parseTime(t) {
+    t = String(t == null ? '' : t).trim().replace(',', '.');
+    if (!t) return null;
+    const p = t.split(':');
+    if (p.length > 3 || p.some(x => !/^\d+(\.\d+)?$/.test(x.trim()))) return null;
+    return p.reduce((a, x) => a * 60 + parseFloat(x), 0);
+  }
+  function timeRank(g) {
+    const hi = g.tdir === 'high', T = g.times || {};
+    const rows = g.names.map((name, i) => ({ name, txt: T[name] || '', t: parseTime(T[name]), i }));
+    rows.sort((a, b) => (a.t == null) - (b.t == null) || (a.t == null ? a.i - b.i : (hi ? b.t - a.t : a.t - b.t) || a.i - b.i));
+    let rk = 0, last = null;
+    rows.forEach((r, k) => { if (r.t == null) { r.rank = null; return; } if (r.t !== last) { rk = k + 1; last = r.t; } r.rank = rk; });
+    return rows;
+  }
+  function timeOverall(g) {
+    const rows = timeRank(g), n = rows.length, done = rows.filter(r => r.t != null).length, all = done === n;
+    const pick = k => all && rows[k] ? rows[k].name : null;
+    return { rows, done, n, B: { R: [], matches: n, per: 0, champ: pick(0), ru: pick(1), third: pick(2), semi: null, pend: [] } };
+  }
   function overall(g) {
+    if (g.format === 'time') { const T = timeOverall(g); return { P: null, B: T.B, champ: T.B.champ, ru: T.B.ru, third: T.B.third, T }; }
     const P = buildPools(g);
     const B = P ? P.fB : build(cfg(g));
     return { P, B, champ: B.champ, ru: B.ru, third: B.third };
@@ -185,12 +223,13 @@
 
   function played(B) {
     let n = 0;
-    B.R.forEach(rd => rd.mt.forEach(m => { if (!m.bye && m.w != null) n += m.gr.length - 1; }));
+    B.R.forEach(rd => rd.mt.forEach(m => { if (!m.bye && m.w != null) n += m.span; }));
     if (B.semi && B.semi.w != null) n++;
     return n;
   }
   function progress(g) {
     const o = overall(g);
+    if (o.T) return { done: o.T.done, total: o.T.n, champ: o.champ };
     let done = played(o.B), total = o.B.matches;
     if (o.P) { o.P.pools.forEach(p => { done += played(p.B); total += p.B.matches; }); }
     return { done, total, champ: o.champ };
@@ -204,10 +243,11 @@
     for (const k of Object.keys(st.by)) if (+k >= q) delete st.by[k];
   }
   const hasResults = g => {
+    if (g.format === 'time') return Object.keys(g.times || {}).length > 0;
     const some = st => st && Object.keys(st.res || {}).length > 0;
     return some(g.main) || Object.values(g.pools || {}).some(some);
   };
-  const resetAll = g => { g.main = emptySt(); g.pools = {}; };
+  const resetAll = g => { g.main = emptySt(); g.pools = {}; g.times = {}; };
 
   /* ---------- validation (used by the server for every write) ---------- */
   const str = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -233,6 +273,7 @@
     for (const [k, v] of Object.entries(s.ll || {})) if (n2.test(k) && typeof v === 'string') o.ll[k] = str(v, 60);
     for (const [k, v] of Object.entries(s.by || {})) if (n2.test(k) && typeof v === 'string') o.by[k] = str(v, 60);
     for (const [k, v] of Object.entries(s.sc || {})) if (/^\d{1,2}-\d{1,3}$/.test(k) && typeof v === 'string' && v.trim()) o.sc[k] = str(v, 30);
+    if (Array.isArray(s.fb)) o.fb = s.fb.filter(x => typeof x === 'string').map(x => str(x, 60)).filter(Boolean).slice(0, 256);
     return o;
   }
   const KINDS = ['solo', 'pair', 'team'];
@@ -241,6 +282,11 @@
   function cleanMembers(mem, names) {
     const o = {}, set = new Set(names);
     for (const [k, v] of Object.entries(mem || {})) if (set.has(k) && typeof v === 'string') { const t = str(v, 200); if (t) o[k] = t; }
+    return o;
+  }
+  function cleanTimes(t, names) {
+    const o = {}, set = new Set(names);
+    for (const [k, v] of Object.entries(t || {})) if (set.has(k) && typeof v === 'string') { const x = str(v, 12); if (x) o[k] = x; }
     return o;
   }
   /* returns a clean game (editable fields only) or {error} */
@@ -260,6 +306,10 @@
       unit: str(g.unit, 20) || 'Team',
       kind: KINDS.includes(g.kind) ? g.kind : kindDefault(g),
       members: cleanMembers(g.members, names),
+      format: ['knockout', 'multi', 'time'].includes(g.format) ? g.format : 'knockout',
+      per: int(g.per, 3, 6, 4),
+      tdir: g.tdir === 'high' ? 'high' : 'low',
+      times: cleanTimes(g.times, names),
       prizes: int(g.prizes, 1, 3, 1),
       awards, aw,
       poolSize: int(g.poolSize, 0, 128, 0),
@@ -276,11 +326,11 @@
     };
   }
   const newGame = (id, name, unit, count, prizes, extra) => Object.assign({
-    id, name, unit, kind: unit === 'Player' ? 'solo' : unit === 'Pair' ? 'pair' : 'team', members: {}, prizes: prizes || 1, awards: [], aw: {}, poolSize: 0, courts: 4, poolPattern: '', poolCourts: {},
+    id, name, unit, kind: unit === 'Player' ? 'solo' : unit === 'Pair' ? 'pair' : 'team', members: {}, format: 'knockout', per: 4, tdir: 'low', times: {}, prizes: prizes || 1, awards: [], aw: {}, poolSize: 0, courts: 4, poolPattern: '', poolCourts: {},
     names: Array.from({ length: count }, (_, i) => unit + ' ' + (i + 1)),
     odd0: 'bye', oddN: 'll', pick: 'random', main: emptySt(), pools: {}, head: ''
   }, extra || {});
 
   return { emptySt, clone, hash, pickSeeded, pName, splitPools, build, cfg, buildPools, overall, podium, played, progress,
-    clearFrom, hasResults, resetAll, normNames, cleanSt, sanitizeGame, newGame, str, KINDS, unitOf, kindDefault, cleanMembers };
+    parseTime, timeRank, clearFrom, hasResults, resetAll, normNames, cleanSt, sanitizeGame, newGame, str, KINDS, unitOf, kindDefault, cleanMembers };
 });
