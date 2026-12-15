@@ -2,6 +2,7 @@ services:
   - type: web
     name: sports-day
     runtime: node
+    rootDir: app
     plan: starter
     buildCommand: echo "nothing to build"
     startCommand: node server.js
