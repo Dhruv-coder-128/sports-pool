@@ -1,0 +1,8 @@
+{
+  "name": "sports-day",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Live knockout brackets for a sports day. Each game head updates their own game; everyone else is notified.",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}

@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: sports-day
+    runtime: node
+    plan: starter
+    buildCommand: echo "nothing to build"
+    startCommand: node server.js
+    healthCheckPath: /healthz
+    envVars:
+      - key: ADMIN_KEY
+        sync: false
+      - key: DATA_DIR
+        value: /var/data
+    disk:
+      name: sports-data
+      mountPath: /var/data
+      sizeGB: 1

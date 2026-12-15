@@ -1,0 +1,276 @@
+/* Shared bracket model: runs in the browser and in Node (server validation). No dependencies. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.Model = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const emptySt = () => ({ res: {}, ll: {}, by: {}, sc: {} });
+  const clone = o => JSON.parse(JSON.stringify(o));
+
+  /* ---------- deterministic "random" so every phone sees the same automatic pick ---------- */
+  function hash(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  function rng(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function pickSeeded(arr, key) {
+    if (!arr.length) return null;
+    return arr[Math.floor(rng(hash(key))() * arr.length)];
+  }
+
+  /* ---------- pools ---------- */
+  const pName = i => 'Pool ' + (i < 26 ? String.fromCharCode(65 + i) : (i + 1));
+  function splitPools(names, size, pattern) {
+    if (pattern && String(pattern).trim()) {
+      const nums = String(pattern).split(/[\s,;+]+/).map(x => parseInt(x, 10)).filter(n => n >= 2);
+      if (nums.length) {
+        const pools = []; let i = 0;
+        for (const n of nums) { if (i >= names.length) break; pools.push(names.slice(i, i + n)); i += n; }
+        if (i < names.length) {
+          const rem = names.slice(i);
+          if (rem.length === 1 && pools.length) pools[pools.length - 1] = pools[pools.length - 1].concat(rem);
+          else pools.push(rem);
+        }
+        return pools;
+      }
+    }
+    if (!size || names.length <= size) return [names];
+    const pools = [], minTail = Math.max(2, Math.floor(size / 2)); let i = 0;
+    while (i < names.length) {
+      const rem = names.length - i;
+      if (rem > size && rem < size + minTail) { const h = Math.ceil(rem / 2); pools.push(names.slice(i, i + h), names.slice(i + h)); break; }
+      pools.push(names.slice(i, i + size)); i += size;
+    }
+    return pools;
+  }
+
+  /*
+    Bracket. Settings on the game:
+      odd0  : 'bye' | 'three'          what to do when round 1 has an odd number of entries
+      oddN  : 'll' | 'bye' | 'three'   what to do when a later round has an odd number of winners
+      pick  : 'random' | 'manual'      how a bye / lucky loser is chosen (head can always override by tapping)
+    st = { res:{'r-m':k, bronze:i}, ll:{round:name}, by:{round:name}, sc:{'r-m':'score text'} }
+  */
+  function build(c) {
+    const st = Object.assign(emptySt(), c.st || {});
+    ['res', 'll', 'by', 'sc'].forEach(k => { if (!st[k]) st[k] = {}; });
+    const odd0 = c.odd0 === 'three' ? 'three' : 'bye';
+    const oddN = ['ll', 'bye', 'three'].includes(c.oddN) ? c.oddN : 'll';
+    const id = c.id || 'g';
+    let slots = c.names.map(n => typeof n === 'string' ? { name: n } : { name: (n && n.name) || null, ph: (n && n.ph) || '' });
+    let r = 0, no = 1;
+    const R = [], pend = [];
+    while (slots.length > 1) {
+      const L = slots.length;
+      const mode = r === 0 ? odd0 : (oddN === 'll' ? 'bye' : oddN);
+      let grs = [], bye = null;
+      if (L % 2 === 0) {
+        for (let i = 0; i < L; i += 2) grs.push([i, i + 1]);
+      } else if (mode === 'three') {
+        for (let i = 0; i < L - 3; i += 2) grs.push([i, i + 1]);
+        grs.push([L - 3, L - 2, L - 1]);
+      } else {
+        const known = slots.every(s => s.name);
+        let bi = L - 1, resolved = false;
+        if (known) {
+          const names = slots.map(s => s.name), sv = st.by[r];
+          let n = null;
+          if (sv && names.includes(sv)) n = sv;
+          else if (c.pick !== 'manual') n = pickSeeded(names, [id, 'bye', r, names.join('|')].join('#'));
+          if (n) { bi = names.indexOf(n); resolved = true; }
+        }
+        bye = { idx: bi, resolved, r, known, cands: known ? slots.map(s => s.name) : [] };
+        const rest = [];
+        for (let i = 0; i < L; i++) if (i !== bi) rest.push(i);
+        for (let i = 0; i < rest.length; i += 2) grs.push([rest[i], rest[i + 1]]);
+        grs.push([bi]);
+        grs.sort((a, b) => a[0] - b[0]);
+        if (!resolved) pend.push(r);
+      }
+      const mt = grs.map((gr, m) => {
+        const named = gr.every(x => slots[x].name);
+        const ready = named && !(bye && !bye.resolved);
+        const isBye = gr.length === 1;
+        let w = null;
+        if (isBye) w = ready ? 0 : null;
+        else {
+          w = st.res[r + '-' + m];
+          if (!(ready && Number.isInteger(w) && w >= 0 && w < gr.length)) w = null;
+        }
+        const o = { gr, w, no: isBye ? 0 : no, ready, bye: isBye };
+        if (!isBye) no += gr.length - 1;
+        return o;
+      });
+      const next = mt.map(x => x.w != null
+        ? { name: slots[x.gr[x.w]].name }
+        : { name: null, ph: x.bye ? 'Bye' : 'Winner M' + x.no + (x.gr.length === 3 ? '–' + (x.no + 1) : '') });
+      const losers = [];
+      mt.forEach(x => { if (x.w != null && !x.bye) x.gr.forEach((s, k) => { if (k !== x.w) losers.push(slots[s].name); }); });
+      const done = mt.every(x => x.w != null);
+      let llSlot = false;
+      if (next.length > 1 && next.length % 2 && oddN === 'll') {
+        const nr = r + 1;
+        let ch = st.ll[nr];
+        if (!(ch && losers.includes(ch))) {
+          ch = null;
+          if (c.pick !== 'manual' && done && losers.length) ch = pickSeeded(losers, [id, 'll', nr, losers.join('|')].join('#'));
+        }
+        next.push({ name: ch, ph: 'Lucky loser', ll: true });
+        llSlot = true;
+      }
+      R.push({ slots, mt, losers, bye, llSlot });
+      slots = next; r++;
+    }
+    R.push({ slots, mt: [], losers: [] });
+    const F = R.length - 2;
+    const out = { R, matches: no - 1, champ: R[R.length - 1].slots[0] ? R[R.length - 1].slots[0].name || null : null, ru: null, third: null, semi: null, pend };
+    if (F >= 0 && R[F].slots.length === 2) {
+      const m = R[F].mt[0];
+      if (m && m.w != null) out.ru = R[F].slots[m.gr[1 - m.w]].name;
+    }
+    const Sf = F - 1;
+    if (c.prizes === 3 && Sf >= 0 && R[Sf].mt.length === 2 && R[Sf].mt.every(m => m.gr.length === 2)) {
+      const lo = R[Sf].mt.map(m => m.w != null ? R[Sf].slots[m.gr[1 - m.w]].name : null);
+      const b = st.res.bronze;
+      out.semi = { lo, no, w: (Number.isInteger(b) && b >= 0 && b < 2 && lo[0] && lo[1]) ? b : null };
+      if (out.semi.w != null) out.third = lo[out.semi.w];
+      out.matches++;
+    }
+    return out;
+  }
+
+  const cfg = (g, over) => Object.assign({ id: g.id, prizes: g.prizes, odd0: g.odd0, oddN: g.oddN, pick: g.pick, st: g.main, names: g.names }, over || {});
+
+  function buildPools(g) {
+    const list = splitPools(g.names, g.poolSize, g.poolPattern);
+    if (list.length <= 1) return null;
+    const courts = Math.max(1, g.courts || 4), counts = {};
+    const pools = list.map((names, i) => {
+      const st = (g.pools && g.pools[i]) || emptySt();
+      const B = build({ id: g.id + '-p' + i, names, prizes: 1, odd0: g.odd0, oddN: g.oddN, pick: g.pick, st });
+      const raw = +((g.poolCourts && g.poolCourts[i]) || 0);
+      const court = (raw >= 1 && raw <= courts) ? raw : ((i % courts) + 1);
+      counts[court] = (counts[court] || 0) + 1;
+      return { i, title: pName(i), court, wave: counts[court], names, B };
+    });
+    const waveCount = Math.max.apply(null, Object.values(counts));
+    pools.forEach(p => p.waveCount = waveCount);
+    const fNames = pools.map(p => ({ name: p.B.champ, ph: p.title + ' winner' }));
+    const fB = build(cfg(g, { id: g.id + '-f', names: fNames }));
+    return { pools, fB, fNames, courts, poolMatches: pools.reduce((a, p) => a + p.B.matches, 0) };
+  }
+
+  /* overall bracket info for a game, whatever the format */
+  function overall(g) {
+    const P = buildPools(g);
+    const B = P ? P.fB : build(cfg(g));
+    return { P, B, champ: B.champ, ru: B.ru, third: B.third };
+  }
+
+  function podium(g, B) {
+    const L = g.prizes === 3 ? ['Gold', 'Silver', 'Bronze'] : ['Winner', 'Runner-up'];
+    const v = [B.champ, B.ru, B.third];
+    return v.slice(0, g.prizes).map((x, i) => [g.prizes === 1 ? 'Winner' : L[i], x]);
+  }
+
+  function played(B) {
+    let n = 0;
+    B.R.forEach(rd => rd.mt.forEach(m => { if (!m.bye && m.w != null) n += m.gr.length - 1; }));
+    if (B.semi && B.semi.w != null) n++;
+    return n;
+  }
+  function progress(g) {
+    const o = overall(g);
+    let done = played(o.B), total = o.B.matches;
+    if (o.P) { o.P.pools.forEach(p => { done += played(p.B); total += p.B.matches; }); }
+    return { done, total, champ: o.champ };
+  }
+
+  /* clear everything that depends on round q (its entrants changed) */
+  function clearFrom(st, q) {
+    for (const k of Object.keys(st.res)) if (k === 'bronze' || +k.split('-')[0] >= q) delete st.res[k];
+    for (const k of Object.keys(st.sc)) if (+k.split('-')[0] >= q) delete st.sc[k];
+    for (const k of Object.keys(st.ll)) if (+k > q) delete st.ll[k];
+    for (const k of Object.keys(st.by)) if (+k >= q) delete st.by[k];
+  }
+  const hasResults = g => {
+    const some = st => st && Object.keys(st.res || {}).length > 0;
+    return some(g.main) || Object.values(g.pools || {}).some(some);
+  };
+  const resetAll = g => { g.main = emptySt(); g.pools = {}; };
+
+  /* ---------- validation (used by the server for every write) ---------- */
+  const str = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+  const int = (v, lo, hi, d) => { v = Math.trunc(+v); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
+
+  function normNames(list, max) {
+    const seen = new Set(), out = [];
+    for (let raw of list || []) {
+      let s = str(raw, 60);
+      if (!s) continue;
+      let t = s, n = 2;
+      while (seen.has(t.toLowerCase())) t = s + ' (' + (n++) + ')';
+      seen.add(t.toLowerCase()); out.push(t);
+      if (out.length >= (max || 256)) break;
+    }
+    return out;
+  }
+  function cleanSt(s) {
+    const o = emptySt();
+    if (!s || typeof s !== 'object') return o;
+    const rm = /^(\d{1,2}-\d{1,3}|bronze)$/, n2 = /^\d{1,2}$/;
+    for (const [k, v] of Object.entries(s.res || {})) if (rm.test(k) && Number.isInteger(v) && v >= 0 && v <= 2) o.res[k] = v;
+    for (const [k, v] of Object.entries(s.ll || {})) if (n2.test(k) && typeof v === 'string') o.ll[k] = str(v, 60);
+    for (const [k, v] of Object.entries(s.by || {})) if (n2.test(k) && typeof v === 'string') o.by[k] = str(v, 60);
+    for (const [k, v] of Object.entries(s.sc || {})) if (/^\d{1,2}-\d{1,3}$/.test(k) && typeof v === 'string' && v.trim()) o.sc[k] = str(v, 30);
+    return o;
+  }
+  /* returns a clean game (editable fields only) or {error} */
+  function sanitizeGame(g) {
+    if (!g || typeof g !== 'object') return { error: 'Bad game' };
+    const names = normNames(Array.isArray(g.names) ? g.names : [], 256);
+    if (names.length < 2) return { error: 'At least 2 names are needed' };
+    const awards = (Array.isArray(g.awards) ? g.awards : []).map(a => str(a, 40)).filter(Boolean).slice(0, 8);
+    const aw = {};
+    awards.forEach(a => { const v = g.aw && g.aw[a]; if (v) aw[a] = str(v, 60); });
+    const pools = {};
+    for (const [k, v] of Object.entries(g.pools || {})) if (/^\d{1,3}$/.test(k)) pools[k] = cleanSt(v);
+    const poolCourts = {};
+    for (const [k, v] of Object.entries(g.poolCourts || {})) if (/^\d{1,3}$/.test(k)) poolCourts[k] = int(v, 1, 32, 1);
+    return {
+      name: str(g.name, 40) || 'Game',
+      unit: str(g.unit, 20) || 'Team',
+      prizes: int(g.prizes, 1, 3, 1),
+      awards, aw,
+      poolSize: int(g.poolSize, 0, 128, 0),
+      courts: int(g.courts, 1, 32, 4),
+      poolPattern: str(g.poolPattern, 80).replace(/[^\d,;+ ]/g, ''),
+      poolCourts,
+      names,
+      odd0: g.odd0 === 'three' ? 'three' : 'bye',
+      oddN: ['ll', 'bye', 'three'].includes(g.oddN) ? g.oddN : 'll',
+      pick: g.pick === 'manual' ? 'manual' : 'random',
+      main: cleanSt(g.main),
+      pools,
+      head: str(g.head, 40),
+    };
+  }
+  const newGame = (id, name, unit, count, prizes, extra) => Object.assign({
+    id, name, unit, prizes: prizes || 1, awards: [], aw: {}, poolSize: 0, courts: 4, poolPattern: '', poolCourts: {},
+    names: Array.from({ length: count }, (_, i) => unit + ' ' + (i + 1)),
+    odd0: 'bye', oddN: 'll', pick: 'random', main: emptySt(), pools: {}, head: ''
+  }, extra || {});
+
+  return { emptySt, clone, hash, pickSeeded, pName, splitPools, build, cfg, buildPools, overall, podium, played, progress,
+    clearFrom, hasResults, resetAll, normNames, cleanSt, sanitizeGame, newGame, str };
+});

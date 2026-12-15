@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sports Day</title>
+<meta name="theme-color" content="#0e6b3a">
+<meta name="description" content="Live knockout brackets for a sports day. Each game head updates their own game and everyone else is notified.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Barlow:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="hbar">
+      <div class="evwrap" id="evwrap"></div>
+      <div class="hbtns">
+        <span class="conn" id="conn" title="Connecting…"></span>
+        <button class="ibtn" id="bell" data-act="bell" aria-label="Notifications">🔔<span class="bdg" id="bdg" hidden></span></button>
+      </div>
+    </div>
+    <p class="role" id="role"></p>
+    <nav id="tabs" aria-label="Games"></nav>
+  </div>
+</header>
+<main class="wrap" id="main"><p class="note">Loading…</p></main>
+<div id="toasts" aria-live="polite"></div>
+<dialog id="dlg"></dialog>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
+<script src="model.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
