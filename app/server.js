@@ -171,6 +171,26 @@ async function api(req, res, url) {
     if (made.length) { addEvent(me, null, 'created', made.length + ' games added'); commit(); }
     return send(res, 200, { made, skipped });
   }
+  if (method === 'POST' && p === '/api/restore') {
+    const list = Array.isArray(body.games) ? body.games.slice(0, 80) : [];
+    let n = 0;
+    for (const it of list) {
+      if (!it || typeof it !== 'object') continue;
+      const id = M.str(it.id, 40).replace(/[^\w-]/g, '');
+      const clean = M.sanitizeGame(it);
+      if (!id || clean.error) continue;
+      const old = db.games.find(x => x.id === id);
+      const gone = it.deleted ? (+it.deleted || Date.now()) : null;
+      if (old) { Object.assign(old, clean); old.v++; old.updatedAt = Date.now(); old.deleted = gone; }
+      else {
+        const key = /^[\w]{6,40}$/.test(String(it.key || '')) ? String(it.key) : rand(12);
+        db.games.push(Object.assign(M.newGame(id, clean.name, M.unitOf(clean.kind), 2, 1, { names: clean.names, kind: clean.kind }), clean, { id, key, v: 1, createdAt: Date.now(), updatedAt: Date.now(), deleted: gone }));
+      }
+      n++;
+    }
+    if (n) { addEvent(me, null, 'created', n + ' games restored from a backup'); commit(); }
+    return send(res, 200, { restored: n });
+  }
   if (method === 'POST' && p === '/api/meta') {
     db.ev = M.str(body.ev, 60) || db.ev; commit();
     return send(res, 200, { ok: true });

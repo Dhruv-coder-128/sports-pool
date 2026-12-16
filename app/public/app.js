@@ -4,6 +4,10 @@ const M = window.Model;
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const IC = {
+  star: '<path d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/>',
+  printer: '<path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2"/><rect width="12" height="8" x="6" y="14"/>',
+  download: '<path d="M12 3v12m0 0-4-4m4 4 4-4M4 20h16"/>',
+  qr: '<rect width="6" height="6" x="3" y="3"/><rect width="6" height="6" x="15" y="3"/><rect width="6" height="6" x="3" y="15"/><path d="M15 15h2v2h-2zM19 15h2v2h-2zM15 19h2v2h-2zM19 19h2v2h-2z"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
   moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
@@ -63,6 +67,7 @@ let KEY = rawGet('sd_key');
 let CUR = LS.get('sd_cur', '__home');
 let VIEW = LS.get('sd_view', innerWidth < 700 ? 'list' : 'tree'); if (VIEW !== 'tree') VIEW = 'list';
 let Z = +LS.get('sd_zoom', 0) || (innerWidth < 600 ? .8 : 1);
+let FOLLOW = LS.get('sd_follow', []); if (!Array.isArray(FOLLOW)) FOLLOW = [];
 let PREFS = Object.assign({ sound: true, sys: false }, LS.get('sd_prefs', {}));
 let THEME = LS.get('sd_theme', (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light');
 document.documentElement.dataset.theme = THEME;
@@ -175,7 +180,7 @@ function applyState(s) {
   // feed
   const mx = S.feed.reduce((a, e) => Math.max(a, e.id), 0);
   if (toasted == null) { toasted = mx; if (READ == null) { READ = mx; LS.set('sd_read', READ); } }
-  else { const fresh = S.feed.filter(e => e.id > toasted && e.actor !== S.me.actor); toasted = Math.max(toasted, mx); fresh.slice(-4).forEach(onEvent); }
+  else { const fresh = S.feed.filter(e => e.id > toasted && e.actor !== S.me.actor && (!FOLLOW.length || !e.gid || FOLLOW.includes(e.gid))); toasted = Math.max(toasted, mx); fresh.slice(-4).forEach(onEvent); }
   // seen markers
   if (!SEEN) SEEN = {};
   let ch = false;
@@ -539,13 +544,13 @@ function gameHtml(g) {
   let h = '<div class="top"><div class="tl">' + gicon(g, true) + '<div style="flex:1 1 220px">' +
     (ed ? '<input id="gname" data-f="name" aria-label="Game name" value="' + esc(g.name) + '" maxlength="40">' : '<h2 class="gtitle">' + esc(g.name) + '</h2>') +
     '<div class="sub">' + n + ' ' + plural(g, n) + ' · ' + pr.done + ' of ' + pr.total + (g.format === 'time' ? (g.tdir === 'high' ? ' scores entered' : ' times entered') : ' matches played') + (O.P ? ' · ' + O.P.pools.length + ' pools' : '') + '</div>' +
-    '<div class="meta">' + stTxt + (g.head ? '<span>Head: ' + esc(g.head) + '</span>' : '') + '</div></div></div>' +
+    '<div class="meta">' + stTxt + '<button class="chip star' + (FOLLOW.includes(g.id) ? ' on' : '') + '" data-act="follow" data-id="' + esc(g.id) + '" aria-pressed="' + FOLLOW.includes(g.id) + '">' + ic('star', 14) + (FOLLOW.includes(g.id) ? 'Following' : 'Follow') + '</button>' + (g.head ? '<span>Head: ' + esc(g.head) + '</span>' : '') + '</div></div></div>' +
     (pr.champ ? '<div class="pod">' + confetti(g) + M.podium(g, O.B).map(([l, x], i) => '<div class="' + (i ? '' : 'g1') + '"><small><em>' + (i + 1) + '</em>' + esc(l) + '</small><b>' + (x ? esc(x) : '—') + '</b></div>').join('') + '</div>' : '') + '</div>';
   const awardsH = g.awards.length ? '<div class="card"><h3>' + ic('trophy', 18) + 'Awards</h3><div class="aw" style="margin-top:0">' + g.awards.map((a, i) => '<div><label class="f" for="aw' + i + '">' + esc(a) + '</label>' + (ed ? '<input class="t" id="aw' + i + '" data-f="aw" data-a="' + esc(a) + '" value="' + esc(g.aw[a] || '') + '" placeholder="Enter name" maxlength="60">' : '<b>' + (g.aw[a] ? esc(g.aw[a]) : '—') + '</b>') + '</div>').join('') + '</div></div>' : '';
   if (ed && !M.hasResults(g)) h += readyCard(g);
-  if (g.format === 'time') { h += '<div class="toolbar"><span></span><div class="row">' + (ed ? '<button class="btn sm" data-act="manage">' + ic('sliders', 15) + 'Manage</button>' : '') + '<button class="btn alt sm" data-act="pdf1">' + ic('file', 15) + 'PDF</button></div></div>' + timeHtml(g, O.T, ed) + awardsH; return h; }
+  if (g.format === 'time') { h += '<div class="toolbar"><span></span><div class="row">' + (ed ? '<button class="btn sm" data-act="manage">' + ic('sliders', 15) + 'Manage</button>' : '') + '<button class="btn alt sm" data-act="print1">' + ic('printer', 15) + 'Print</button><button class="btn alt sm" data-act="pdf1">' + ic('file', 15) + 'PDF</button></div></div>' + timeHtml(g, O.T, ed) + awardsH; return h; }
   if (ed && g.format !== 'multi' && n >= 6) h += fmtBar(g);
-  h += '<div class="toolbar"><div class="seg" role="group" aria-label="View"><button data-act="view" data-v="list" aria-pressed="' + (viewNow === 'list') + '">Matches</button><button data-act="view" data-v="tree" aria-pressed="' + (viewNow === 'tree') + '">Bracket</button></div><div class="row">' + (ed ? '<button class="btn sm" data-act="manage">' + ic('sliders', 15) + 'Manage</button>' : '') + '<button class="btn alt sm" data-act="pdf1">' + ic('file', 15) + 'PDF</button></div></div>';
+  h += '<div class="toolbar"><div class="seg" role="group" aria-label="View"><button data-act="view" data-v="list" aria-pressed="' + (viewNow === 'list') + '">Matches</button><button data-act="view" data-v="tree" aria-pressed="' + (viewNow === 'tree') + '">Bracket</button></div><div class="row">' + (ed ? '<button class="btn sm" data-act="manage">' + ic('sliders', 15) + 'Manage</button>' : '') + '<button class="btn alt sm" data-act="print1">' + ic('printer', 15) + 'Print</button><button class="btn alt sm" data-act="pdf1">' + ic('file', 15) + 'PDF</button></div></div>';
   if (viewNow === 'tree') h += '<div class="zoom"><button class="btn alt" data-act="zoom" data-d="-1" aria-label="Zoom out">' + ic('minus', 18) + '</button><button class="btn alt" data-act="zoom" data-d="1" aria-label="Zoom in">' + ic('plus', 18) + '</button></div>';
   // pending bye warnings
   const pend = [];
@@ -775,6 +780,8 @@ function homeHtml() {
     return '<button class="gcard h' + hueOf(g) + (on ? ' on' : '') + '" data-act="tab" data-id="' + esc(g.id) + '">' + (dot ? '<i class="nd2"></i>' : '') + '<div class="gc-row">' + gicon(g) + '<div class="gc-main"><div class="gc-top"><h4>' + esc(g.name) + '</h4>' + st + '</div><div class="gc-meta">' + (g.day ? 'Day ' + g.day + ' · ' : '') + g.names.length + ' ' + plural(g, g.names.length) + (pr.total ? ' · ' + pr.done + ' of ' + pr.total + (g.format === 'time' ? ' entered' : ' matches') : '') + '</div></div></div>' + (pr.done && !pr.champ ? '<div class="bar"><i style="width:' + pct + '%"></i></div>' : '') + (pr.champ ? '<div class="gc-pod"><div class="rk r1"><em>1</em>' + esc(o.champ || '') + '</div></div>' : '') + '</button>';
   };
   const grp = (t, a) => a.length ? '<div class="sec">' + t + '</div><div class="gcards">' + a.map(card).join('') + '</div>' : '';
+  const fol = info.filter(x => FOLLOW.includes(x.g.id));
+  if (fol.length) h += '<div class="sec">' + ic('star', 14) + ' Following</div><div class="gcards">' + fol.map(card).join('') + '</div><p class="note" style="margin:4px 0 0">You get alerts only for the games you follow.</p>';
   h += grp('Playing now', info.filter(x => x.on)) + grp('Not started', info.filter(x => !x.pr.champ && !x.on)) + grp('Finished', info.filter(x => x.pr.champ));
   return h;
 }
@@ -784,9 +791,10 @@ function adminHtml() {
   const wa = (t, l) => 'https://wa.me/?text=' + encodeURIComponent(t + l);
   const lrow = (title, sub, link, msg, extra) => '<div class="hrow"><b>' + esc(title) + '</b>' + (sub ? '<span class="note" style="margin:0">' + sub + '</span>' : '') + '<div class="row"><button class="btn sm" data-act="copy" data-t="' + esc(link) + '">' + ic('copy', 15) + 'Copy link</button><a class="btn sm alt" style="text-decoration:none;display:inline-flex;align-items:center" href="' + esc(wa(msg, link)) + '" target="_blank" rel="noopener">' + ic('send', 15) + 'WhatsApp</a>' + (extra || '') + '</div></div>';
   let h = '<div class="pagehead"><h2>Share links</h2></div>';
-  h += '<div class="card"><h3>Add games</h3><div class="row"><button class="btn" data-act="import">' + ic('upload', 16) + 'Import games from file</button><button class="btn alt" data-act="newgame">' + ic('plus', 16) + 'New game</button><button class="btn alt" data-act="pdfall">' + ic('file', 16) + 'PDF of all games</button></div><input type="file" id="imp-file" accept=".json" hidden></div>';
-  h += '<div class="card"><h3>1. Everyone (view only)</h3>' + lrow('Scoreboard link', 'Anyone with this link can watch. No one can change anything.', base + '/', 'Live scores for ' + S.ev + ': ') + '</div>';
-  h += '<div class="card"><h3>2. Game heads</h3><p class="note">Send each head their own link. They can change only their own game.</p>' + S.games.map(g => lrow(g.name, g.head ? esc(g.head) : '', base + '/?k=' + g.key, 'You are the head of ' + g.name + ' for ' + S.ev + '. Open this link to update scores: ', '<button class="btn sm alt" data-act="newkey" data-id="' + esc(g.id) + '">Reset link</button>')).join('') + '</div>';
+  h += '<div class="card"><h3>Add games</h3><div class="row"><button class="btn" data-act="import">' + ic('upload', 16) + 'Import games from file</button><button class="btn alt" data-act="newgame">' + ic('plus', 16) + 'New game</button><button class="btn alt" data-act="pdfall">' + ic('file', 16) + 'PDF of all games</button><button class="btn alt" data-act="printall">' + ic('printer', 16) + 'Print all games</button></div><input type="file" id="imp-file" accept=".json" hidden></div>';
+  h += '<div class="card"><h3>Backup</h3><p class="note">Save all games and results in one file. Do this before the event and during lunch. If anything goes wrong, restore it here.</p><div class="row"><button class="btn" data-act="backup">' + ic('download', 16) + 'Download backup</button><button class="btn alt" data-act="restore0">' + ic('upload', 16) + 'Restore from backup</button></div><input type="file" id="res-file" accept=".json" hidden></div>';
+  h += '<div class="card"><h3>1. Everyone (view only)</h3>' + lrow('Scoreboard link', 'Anyone with this link can watch. No one can change anything.', base + '/', 'Live scores for ' + S.ev + ': ', '<button class="btn sm alt" data-act="qr" data-t="' + esc(base + '/') + '" data-n="Live scoreboard">' + ic('qr', 15) + 'QR</button>') + '</div>';
+  h += '<div class="card"><h3>2. Game heads</h3><p class="note">Send each head their own link. They can change only their own game.</p>' + S.games.map(g => lrow(g.name, g.head ? esc(g.head) : '', base + '/?k=' + g.key, 'You are the head of ' + g.name + ' for ' + S.ev + '. Open this link to update scores: ', '<button class="btn sm alt" data-act="qr" data-t="' + esc(base + '/?k=' + g.key) + '" data-n="' + esc(g.name) + '">' + ic('qr', 15) + 'QR</button><button class="btn sm alt" data-act="newkey" data-id="' + esc(g.id) + '">Reset link</button>')).join('') + '</div>';
   h += '<div class="card"><h3>3. Your admin link</h3><p class="note">Private. It lets you edit everything. Open it on your other devices.</p><div class="row"><button class="btn sm" data-act="copy" data-t="' + esc(base + '/?k=' + KEY) + '">' + ic('copy', 15) + 'Copy admin link</button></div></div>';
   if (S.trash.length) h += '<div class="card"><h3>Removed games</h3>' + S.trash.map(g => '<div class="hrow"><b>' + esc(g.name) + '</b><div class="row"><button class="btn sm" data-act="restore" data-id="' + esc(g.id) + '">Restore</button><button class="btn sm red" data-act="purge" data-id="' + esc(g.id) + '">Delete forever</button></div></div>').join('') + '</div>';
   return h;
@@ -1024,7 +1032,7 @@ async function deleteGame() {
 }
 
 /* ---------------- PDF ---------------- */
-async function pdf(list) {
+async function pdf(list, print) {
   if (!window.jspdf) { toast('The PDF tool did not load. Check your internet and reload.', { err: true }); return; }
   toast('Making the PDF…');
   try {
@@ -1064,8 +1072,12 @@ async function pdf(list) {
       toPdf(doc, L, (pw - L.w * s) / 2, mg, s);
     }
     const name = ((list.length === 1 ? list[0].name : S.ev + ' brackets').replace(/[^\w\- ]+/g, '').trim() || 'brackets') + '.pdf';
-    doc.save(name);
-    toast('PDF ready.');
+    if (print) {
+      doc.autoPrint();
+      const u = doc.output('bloburl'), w = window.open(u, '_blank');
+      if (!w) doc.save(name);
+      toast(w ? 'Print page opened.' : 'PDF saved. Open it to print.');
+    } else { doc.save(name); toast('PDF ready.'); }
   } catch (err) { toast('Could not save the PDF: ' + (err && err.message || 'please try again'), { err: true }); }
 }
 
@@ -1180,6 +1192,30 @@ function helpDialog() {
   ];
   openDlg('<h3>How to use this app</h3><ol class="steps">' + items.map(([t, d]) => '<li><b>' + esc(t) + '.</b> ' + esc(d) + '</li>').join('') + '</ol><div class="row" style="margin-top:12px"><button class="btn" data-d="close">Got it</button></div>', e => { if (e.target.closest('[data-d="close"]')) $('dlg').close(); });
 }
+function qrDialog(t, n) {
+  let svg = '';
+  try { const q = window.qrcode(0, 'M'); q.addData(t); q.make(); svg = q.createSvgTag(6, 2); } catch (e) { }
+  if (!svg) { toast('The QR tool did not load. Check your internet and reload.', { err: true }); return; }
+  openDlg('<h3>' + esc(n) + '</h3><div class="qrbox">' + svg + '</div><p class="note" style="text-align:center">Scan with the phone camera. ' + (/[?]k=/.test(t) ? 'This link lets the person edit the game, so share it only with the head.' : 'Anyone can watch live.') + '</p><button class="btn alt" data-d="close">Close</button>', () => { });
+}
+function backupDownload() {
+  const all = S.games.concat(S.trash || []).map(g => Object.assign({}, g, S.trash && S.trash.includes(g) ? { deleted: g.deleted || Date.now() } : {}));
+  const blob = new Blob([JSON.stringify({ app: 'sports-day', ev: S.ev, at: new Date().toISOString(), games: all })], { type: 'application/json' });
+  const a = document.createElement('a'), d = new Date(), p2 = x => String(x).padStart(2, '0');
+  a.href = URL.createObjectURL(blob); a.download = 'sports-day-backup-' + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '-' + p2(d.getHours()) + p2(d.getMinutes()) + '.json';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast('Backup saved (' + all.length + ' games).');
+}
+async function restoreBackup(file) {
+  try {
+    const j = JSON.parse(await file.text());
+    if (!j || !Array.isArray(j.games)) throw new Error('This is not a backup file.');
+    if (!confirm('Restore ' + j.games.length + ' games from this backup? Games with the same name/id are replaced by the backup.')) return;
+    const r = await api('POST', '/api/restore', { games: j.games });
+    toast(r.restored + ' games restored.');
+    await refresh();
+  } catch (e) { toast(e.message || 'Could not restore.', { err: true }); }
+}
 async function importGames(file) {
   try {
     const j = JSON.parse(await file.text());
@@ -1275,6 +1311,12 @@ document.addEventListener('click', async e => {
   if (a === 'dMore') return moreDialog();
   if (a === 'pool') { const gg = curGame(); if (gg) { POOLV[gg.id] = (d.v === 'all' || d.v === 'f') ? d.v : +d.v; renderAll(); } return; }
   if (a === 'shuffle') { if ($('dlg').open) $('dlg').close(); return shuffle(); }
+  if (a === 'follow') { const i = FOLLOW.indexOf(d.id); if (i < 0) FOLLOW.push(d.id); else FOLLOW.splice(i, 1); LS.set('sd_follow', FOLLOW); toast(i < 0 ? 'You will get alerts for this game only (and other games you follow).' : FOLLOW.length ? 'Unfollowed.' : 'Unfollowed. You get alerts for all games again.'); renderAll(); return; }
+  if (a === 'print1') return pdf([g], true);
+  if (a === 'printall') return pdf(S.games, true);
+  if (a === 'qr') return qrDialog(d.t, d.n);
+  if (a === 'backup') return backupDownload();
+  if (a === 'restore0') { const f = $('res-file'); if (f) f.click(); return; }
   if (a === 'pdf1') return pdf([g]);
   if (a === 'pdfall') return pdf(S.games);
   if (a === 'delgame') return deleteGame();
@@ -1288,6 +1330,7 @@ document.addEventListener('keydown', e => {
   const h = e.target.closest && e.target.closest('.tree .hit');
   if (h && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); h.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
 });
+document.addEventListener('change', e => { if (e.target && e.target.id === 'res-file' && e.target.files[0]) { restoreBackup(e.target.files[0]); e.target.value = ''; } });
 document.addEventListener('change', e => { if (e.target && e.target.id === 'imp-file' && e.target.files[0]) { importGames(e.target.files[0]); e.target.value = ''; } });
 document.addEventListener('input', e => { if (e.target && e.target.id === 'pq') $('pres').innerHTML = findPlayer(e.target.value); });
 document.addEventListener('change', e => {

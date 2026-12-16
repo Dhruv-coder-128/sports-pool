@@ -1542,3 +1542,10 @@ body.tv .sl{font-size:18px}
 
 .fmtbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0 0}
 .fmtbar .note{margin:0}
+
+/* follow / qr */
+.chip.star{cursor:pointer;display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line2);background:var(--surface);color:var(--ink);font:inherit;font-size:12px;padding:3px 10px;border-radius:99px}
+.chip.star.on{background:var(--tint);border-color:var(--accent)}
+.chip.star.on svg{fill:var(--accent);stroke:var(--accent)}
+.qrbox{display:flex;justify-content:center;padding:12px;background:#fff;border-radius:12px;margin:10px 0}
+.qrbox svg{width:min(260px,70vw);height:auto}
