@@ -27,8 +27,27 @@ const IC = {
   play: '<polygon points="6 3 20 12 6 21 6 3"/>',
   alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/>',
   image: '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>',
+  dice: '<rect width="18" height="18" x="3" y="3" rx="3"/><circle cx="8.5" cy="8.5" r="1"/><circle cx="15.5" cy="8.5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="8.5" cy="15.5" r="1"/><circle cx="15.5" cy="15.5" r="1"/>',
+  target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/>',
+  crown: '<path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zM5 20h14"/>',
+  music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+  cards: '<rect width="12" height="16" x="3" y="5" rx="2"/><path d="m16 7.5 4.5 1.2-3.4 12.6"/>',
+  chess: '<circle cx="12" cy="6" r="3"/><path d="M9 21h6M10 21c0-4 .5-6 2-8M14 21c0-4-.5-6-2-8M8.5 13h7"/>',
+  bat: '<path d="m14 4 6 6-9.5 9.5-3.2-.6L4 22l-2-2 3.1-3.3-.6-3.2z"/><circle cx="19" cy="19" r="2"/>',
+  shuttle: '<path d="M12 21v-5M8.5 16h7l2.5-11h-12z"/><path d="M8.7 10h6.6"/>',
+  paddle: '<circle cx="14" cy="9" r="6"/><path d="m10 13-6 6 2 2 6-6"/>',
+  tug: '<path d="M2 12h20M12 7v10M6 9v6M18 9v6"/>',
+  carrom: '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="12" cy="12" r="3.5"/><circle cx="6.5" cy="6.5" r="1"/><circle cx="17.5" cy="6.5" r="1"/><circle cx="6.5" cy="17.5" r="1"/><circle cx="17.5" cy="17.5" r="1"/>',
+  bolt: '<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>',
   home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>'
 };
+const gameKind = g => {
+  const n = String(g.name || '').toLowerCase();
+  return /cricket/.test(n) ? 'bat' : /badminton/.test(n) ? 'shuttle' : /chess/.test(n) ? 'chess' : /ludo/.test(n) ? 'dice' : /carrom/.test(n) ? 'carrom' : /tug/.test(n) ? 'tug' : /nfs|racing|need for|speed/.test(n) ? 'flag' : /bgmi|free ?fire|pubg|shoot/.test(n) ? 'target' : /uno|card/.test(n) ? 'cards' : /musical|antakshari|dance|sing/.test(n) ? 'music' : /king|queen/.test(n) ? 'crown' : /shadow|fight|box/.test(n) ? 'bolt' : /table tennis|pickle|tennis|ping/.test(n) ? 'paddle' : 'trophy';
+};
+const hueOf = g => { let h = 0; for (const ch of String(g.id || g.name)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % 7; };
+const gicon = (g, big) => '<span class="gic h' + hueOf(g) + (big ? ' big' : '') + '">' + ic(gameKind(g), big ? 26 : 22) + '</span>';
 const ic = (n, sz = 18) => '<svg class="ic" width="' + sz + '" height="' + sz + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IC[n] + '</svg>';
 const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -468,16 +487,21 @@ function oddExplain(g) {
 const POOLV = {};
 const kindOf = g => g.kind || M.kindDefault(g);
 let viewNow = 'list';
+const CONF = {};
+function confetti(g) {
+  if (CONF[g.id]) return ''; CONF[g.id] = 1;
+  let o = '<span class="cf" aria-hidden="true">'; for (let i = 0; i < 18; i++) o += '<i></i>'; return o + '</span>';
+}
 function gameHtml(g) {
   const ed = canEdit(g);
   viewNow = VIEW === 'tree' ? 'tree' : 'list';
   const  O = M.overall(g), pr = M.progress(g), n = g.names.length;
   const stTxt = pr.champ ? '<span class="chip done">' + ic('check', 14) + 'Completed</span>' : pr.done ? '<span class="chip live">Live</span>' : '<span class="chip">Not started</span>';
-  let h = '<div class="top"><div style="flex:1 1 300px">' +
+  let h = '<div class="top"><div class="tl">' + gicon(g, true) + '<div style="flex:1 1 220px">' +
     (ed ? '<input id="gname" data-f="name" aria-label="Game name" value="' + esc(g.name) + '" maxlength="40">' : '<h2 class="gtitle">' + esc(g.name) + '</h2>') +
     '<div class="sub">' + n + ' ' + plural(g, n) + ' · ' + pr.done + ' of ' + pr.total + (g.format === 'time' ? (g.tdir === 'high' ? ' scores entered' : ' times entered') : ' matches played') + (O.P ? ' · ' + O.P.pools.length + ' pools' : '') + '</div>' +
-    '<div class="meta">' + stTxt + (g.head ? '<span>Head: ' + esc(g.head) + '</span>' : '') + '</div></div>' +
-    (pr.champ ? '<div class="pod">' + M.podium(g, O.B).map(([l, x], i) => '<div class="' + (i ? '' : 'g1') + '"><small><em>' + (i + 1) + '</em>' + esc(l) + '</small><b>' + (x ? esc(x) : '—') + '</b></div>').join('') + '</div>' : '') + '</div>';
+    '<div class="meta">' + stTxt + (g.head ? '<span>Head: ' + esc(g.head) + '</span>' : '') + '</div></div></div>' +
+    (pr.champ ? '<div class="pod">' + confetti(g) + M.podium(g, O.B).map(([l, x], i) => '<div class="' + (i ? '' : 'g1') + '"><small><em>' + (i + 1) + '</em>' + esc(l) + '</small><b>' + (x ? esc(x) : '—') + '</b></div>').join('') + '</div>' : '') + '</div>';
   const awardsH = g.awards.length ? '<div class="card"><h3>' + ic('trophy', 18) + 'Awards</h3><div class="aw" style="margin-top:0">' + g.awards.map((a, i) => '<div><label class="f" for="aw' + i + '">' + esc(a) + '</label>' + (ed ? '<input class="t" id="aw' + i + '" data-f="aw" data-a="' + esc(a) + '" value="' + esc(g.aw[a] || '') + '" placeholder="Enter name" maxlength="60">' : '<b>' + (g.aw[a] ? esc(g.aw[a]) : '—') + '</b>') + '</div>').join('') + '</div></div>' : '';
   if (ed && !M.hasResults(g)) h += readyCard(g);
   if (g.format === 'time') { h += '<div class="toolbar"><span></span><div class="row">' + (ed ? '<button class="btn sm" data-act="manage">' + ic('sliders', 15) + 'Manage</button>' : '') + '<button class="btn alt sm" data-act="pdf1">' + ic('file', 15) + 'PDF</button></div></div>' + timeHtml(g, O.T, ed) + awardsH; return h; }
@@ -633,16 +657,22 @@ function findPlayer(q) {
   S.games.forEach(g => g.names.forEach(n => { const hit = M.persons(g, n).some(p => p.k.includes(q)) || (g.kind === 'solo' && M.normP(n).includes(q)); if (hit) { const pr = M.progress(g); rows.push('<button class="pf" data-act="tab" data-id="' + esc(g.id) + '"><b>' + esc(n) + '</b><span>' + esc(g.name) + (g.day ? ' · Day ' + g.day : '') + (pr.champ ? ' · finished' : pr.done ? ' · live' : '') + '</span></button>'); } }));
   return rows.length ? rows.slice(0, 40).join('') : '<p class="note">No player found.</p>';
 }
+function heroHtml(info) {
+  const live = info.filter(x => !x.pr.champ && x.pr.done).length, fin = info.filter(x => x.pr.champ).length, rest = info.length - live - fin;
+  const players = info.reduce((a, x) => a + x.g.names.length, 0);
+  const head = !info.length ? 'Welcome' : fin === info.length ? 'That’s a wrap!' : live ? (live + (live === 1 ? ' game is' : ' games are') + ' on right now') : fin ? 'Next round coming up' : 'Ready when you are';
+  return '<section class="hero"><div><h2>' + head + '</h2><p>' + fin + ' finished · ' + rest + ' yet to start · ' + players + ' players</p></div><div class="hero-n"><b>' + live + '</b><span>live now</span></div><span class="wm">' + ic('trophy', 150) + '</span></section>';
+}
 function homeHtml() {
   const info = S.games.map(g => ({ g, pr: M.progress(g), o: M.overall(g) }));
-  let h = '<div class="pagehead"><h2>Games</h2>' + (isAdmin() ? '<div class="row"><button class="btn sm" data-act="newgame">' + ic('plus', 15) + 'New game</button><button class="btn alt sm" data-act="tab" data-id="__fame">' + ic('trophy', 15) + 'Winners</button><button class="btn alt sm" data-act="tab" data-id="__admin">' + ic('send', 15) + 'Share links</button></div>' : '') + '</div>';
+  let h = heroHtml(info) + '<div class="pagehead"><h2>Games</h2>' + (isAdmin() ? '<div class="row"><button class="btn sm" data-act="newgame">' + ic('plus', 15) + 'New game</button><button class="btn alt sm" data-act="tab" data-id="__fame">' + ic('trophy', 15) + 'Winners</button><button class="btn alt sm" data-act="tab" data-id="__admin">' + ic('send', 15) + 'Share links</button></div>' : '') + '</div>';
   if (!S.games.length) return h + '<div class="card"><h3>No games yet</h3><p class="note">' + (isAdmin() ? 'Tap “Share links” and add your games with “Import games from file”, or tap “New game”.' : 'The organiser has not added any games yet. This page updates by itself.') + '</p></div>';
   h += '<input class="t" id="pq" placeholder="Search a player to see their games" autocomplete="off" aria-label="Search a player"><div id="pres" class="pfl"></div>';
   const card = ({ g, pr, o }) => {
     const pct = pr.total ? Math.round(pr.done * 100 / pr.total) : 0;
     const st = pr.champ ? '<span class="st done">' + ic('check', 14) + 'Finished</span>' : pr.done ? '<span class="st live">Playing</span>' : '';
     const dot = SEEN && SEEN[g.id] != null && g.v > SEEN[g.id];
-    return '<button class="gcard" data-act="tab" data-id="' + esc(g.id) + '">' + (dot ? '<i class="nd2"></i>' : '') + '<div class="gc-top"><h4>' + esc(g.name) + '</h4>' + st + '</div><div class="gc-meta">' + (g.day ? 'Day ' + g.day + ' · ' : '') + g.names.length + ' ' + plural(g, g.names.length) + (pr.total ? ' · ' + pr.done + ' of ' + pr.total + (g.format === 'time' ? ' entered' : ' matches') : '') + '</div>' + (pr.done && !pr.champ ? '<div class="bar"><i style="width:' + pct + '%"></i></div>' : '') + (pr.champ ? '<div class="gc-pod"><div class="rk r1"><em>1</em>' + esc(o.champ || '') + '</div></div>' : '') + '</button>';
+    return '<button class="gcard h' + hueOf(g) + (pr.done && !pr.champ ? ' on' : '') + '" data-act="tab" data-id="' + esc(g.id) + '">' + (dot ? '<i class="nd2"></i>' : '') + '<div class="gc-row">' + gicon(g) + '<div class="gc-main"><div class="gc-top"><h4>' + esc(g.name) + '</h4>' + st + '</div><div class="gc-meta">' + (g.day ? 'Day ' + g.day + ' · ' : '') + g.names.length + ' ' + plural(g, g.names.length) + (pr.total ? ' · ' + pr.done + ' of ' + pr.total + (g.format === 'time' ? ' entered' : ' matches') : '') + '</div></div></div>' + (pr.done && !pr.champ ? '<div class="bar"><i style="width:' + pct + '%"></i></div>' : '') + (pr.champ ? '<div class="gc-pod"><div class="rk r1"><em>1</em>' + esc(o.champ || '') + '</div></div>' : '') + '</button>';
   };
   const grp = (t, a) => a.length ? '<div class="sec">' + t + '</div><div class="gcards">' + a.map(card).join('') + '</div>' : '';
   h += grp('Playing now', info.filter(x => !x.pr.champ && x.pr.done)) + grp('Not started', info.filter(x => !x.pr.champ && !x.pr.done)) + grp('Finished', info.filter(x => x.pr.champ));
