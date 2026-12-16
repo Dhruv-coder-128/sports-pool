@@ -40,6 +40,7 @@ const IC = {
   tug: '<path d="M2 12h20M12 7v10M6 9v6M18 9v6"/>',
   carrom: '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="12" cy="12" r="3.5"/><circle cx="6.5" cy="6.5" r="1"/><circle cx="17.5" cy="6.5" r="1"/><circle cx="6.5" cy="17.5" r="1"/><circle cx="17.5" cy="17.5" r="1"/>',
   bolt: '<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>',
+  tv: '<rect width="20" height="15" x="2" y="7" rx="2"/><path d="m17 2-5 5-5-5"/>',
   home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>'
 };
 const gameKind = g => {
@@ -451,6 +452,8 @@ function renderAll() {
   const scr = [...document.querySelectorAll('.board')].map(b => b.scrollLeft);
   const tabsL = $('tabs').scrollLeft;
   renderHead();
+  document.body.classList.toggle('tv', TV);
+  if (TV) { $('main').innerHTML = tvHtml(); return; }
   const g = curGame();
   if (CUR === '__home') $('main').innerHTML = homeHtml();
   else if (CUR === '__admin' && isAdmin()) $('main').innerHTML = adminHtml();
@@ -657,25 +660,85 @@ function findPlayer(q) {
   S.games.forEach(g => g.names.forEach(n => { const hit = M.persons(g, n).some(p => p.k.includes(q)) || (g.kind === 'solo' && M.normP(n).includes(q)); if (hit) { const pr = M.progress(g); rows.push('<button class="pf" data-act="tab" data-id="' + esc(g.id) + '"><b>' + esc(n) + '</b><span>' + esc(g.name) + (g.day ? ' · Day ' + g.day : '') + (pr.champ ? ' · finished' : pr.done ? ' · live' : '') + '</span></button>'); } }));
   return rows.length ? rows.slice(0, 40).join('') : '<p class="note">No player found.</p>';
 }
+/* ---- live matches, standings, ticker, TV mode ---- */
+let TV = new URLSearchParams(location.search).has('tv');
+const clock = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+function liveMatches() {
+  const out = [];
+  S.games.forEach(g => {
+    if (g.format === 'time') return;
+    const O = M.overall(g);
+    const scan = (st, B) => {
+      if (!st || !st.live) return;
+      Object.keys(st.live).forEach(k => {
+        const [r, mi] = k.split('-').map(Number), rd = B.R[r], mm = rd && rd.mt[mi];
+        if (!mm || mm.w != null || mm.bye) return;
+        out.push({ g, t: st.live[k], round: rname(rd.slots.length, r), names: mm.gr.map(i => rd.slots[i].name || 'To be decided') });
+      });
+    };
+    if (O.P) { O.P.pools.forEach(p => scan(g.pools[p.i], p.B)); scan(g.main, O.P.fB); } else scan(g.main, O.B);
+  });
+  return out.sort((a, b) => b.t - a.t);
+}
+function vsHtml(m) {
+  const mem = n => (m.g.members && m.g.members[n]) ? '<small>' + esc(m.g.members[n]) + '</small>' : '';
+  return '<div class="lv-vs">' + m.names.map(n => '<div><b>' + esc(n) + '</b>' + mem(n) + '</div>').join(m.names.length === 2 ? '<em>VS</em>' : '') + '</div>';
+}
+function liveHtml() {
+  const lm = liveMatches(); if (!lm.length) return '';
+  return '<div class="sec">Playing right now</div><div class="lvs">' + lm.map(m => '<button class="lv h' + hueOf(m.g) + '" data-act="tab" data-id="' + esc(m.g.id) + '"><div class="lv-top"><span class="lvd">LIVE</span><span class="lv-g">' + esc(m.g.name) + ' · ' + esc(m.round) + '</span>' + gicon(m.g) + '</div>' + vsHtml(m) + '</button>').join('') + '</div>';
+}
+function standings() {
+  const T = {}, pts = [5, 3, 1];
+  S.games.forEach(g => {
+    if (kindOf(g) !== 'solo') return;
+    const w = winnersOf(g); if (!w) return;
+    w.forEach((p, i) => { const k = (p.m || '').trim(); if (!k || k.length > 24) return; const t = T[k] || (T[k] = { k, pts: 0, m: [0, 0, 0] }); t.pts += pts[i]; t.m[i]++; });
+  });
+  return Object.values(T).sort((a, b) => b.pts - a.pts || b.m[0] - a.m[0]);
+}
+function standRows(R, n) {
+  const mx = R[0].pts || 1;
+  return '<div class="stand">' + R.slice(0, n).map((t, i) => '<div class="sr r' + (i + 1) + '"><span class="sn">' + (i + 1) + '</span><div class="sm"><div class="sl"><b>' + esc(t.k) + '</b><span>' + t.pts + ' pts</span></div><div class="sb"><i style="width:' + Math.round(t.pts * 100 / mx) + '%"></i></div><small>' + t.m[0] + ' gold · ' + t.m[1] + ' silver · ' + t.m[2] + ' bronze</small></div></div>').join('') + '</div>';
+}
+function standHtml() {
+  const R = standings(); if (!R.length) return '';
+  return '<div class="sec">Stream standings <small>gold 5 · silver 3 · bronze 1</small></div>' + standRows(R, 8);
+}
+function tickerHtml() {
+  const ev = S.feed.filter(e => e.kind === 'result' || e.kind === 'champ').slice(-10).reverse();
+  if (!ev.length) return '';
+  const it = ev.map(e => '<span class="tki k-' + evOf(e.kind) + '">' + ic(EV[evOf(e.kind)].ic, 14) + esc(e.text) + '</span>').join('');
+  return '<div class="tick" aria-label="Latest results"><div class="tk-in">' + it + it + '</div></div>';
+}
+function tvHtml() {
+  const lm = liveMatches(), R = standings(), ev = S.feed.filter(e => e.kind === 'result' || e.kind === 'champ').slice(-8).reverse();
+  const tile = m => '<div class="tvtile h' + hueOf(m.g) + '"><div class="lv-top"><span class="lvd">LIVE</span><span class="lv-g">' + esc(m.g.name) + ' · ' + esc(m.round) + '</span>' + gicon(m.g) + '</div>' + vsHtml(m) + '</div>';
+  return '<div class="tvwrap"><div class="tvh"><div class="tvt1">' + esc(S.ev) + '</div><div class="tvclk" id="tvclock">' + clock() + '</div><button class="tvx" data-act="tvx" aria-label="Exit TV mode">&times;</button></div><div class="tvg"><section><h3>Playing now</h3>' +
+    (lm.length ? '<div class="tvm">' + lm.slice(0, 6).map(tile).join('') + '</div>' : '<p class="tvnone">No match is being played right now.</p>') +
+    '</section><section>' + (R.length ? '<h3>Stream standings</h3>' + standRows(R, 6) : '') + '<h3>Latest results</h3>' +
+    (ev.length ? '<ul class="tvf">' + ev.map(e => '<li>' + evIcon(e.kind) + '<div><b>' + esc(e.text) + '</b><small>' + esc(e.g ? e.g + ' · ' : '') + ago(e.t) + '</small></div></li>').join('') + '</ul>' : '<p class="tvnone">Results will appear here.</p>') + '</section></div></div>';
+}
 function heroHtml(info) {
-  const live = info.filter(x => !x.pr.champ && x.pr.done).length, fin = info.filter(x => x.pr.champ).length, rest = info.length - live - fin;
+  const live = info.filter(x => x.on).length, fin = info.filter(x => x.pr.champ).length, rest = info.length - live - fin;
   const players = info.reduce((a, x) => a + x.g.names.length, 0);
   const head = !info.length ? 'Welcome' : fin === info.length ? 'That’s a wrap!' : live ? (live + (live === 1 ? ' game is' : ' games are') + ' on right now') : fin ? 'Next round coming up' : 'Ready when you are';
-  return '<section class="hero"><div><h2>' + head + '</h2><p>' + fin + ' finished · ' + rest + ' yet to start · ' + players + ' players</p></div><div class="hero-n"><b>' + live + '</b><span>live now</span></div><span class="wm">' + ic('trophy', 150) + '</span></section>';
+  return '<section class="hero' + (live ? ' on' : '') + '"><div><h2>' + head + '</h2><p>' + fin + ' finished · ' + rest + ' yet to start · ' + players + ' players</p></div><div class="hero-n"><b>' + live + '</b><span>live now</span></div><span class="wm">' + ic('trophy', 150) + '</span></section>';
 }
 function homeHtml() {
-  const info = S.games.map(g => ({ g, pr: M.progress(g), o: M.overall(g) }));
-  let h = heroHtml(info) + '<div class="pagehead"><h2>Games</h2>' + (isAdmin() ? '<div class="row"><button class="btn sm" data-act="newgame">' + ic('plus', 15) + 'New game</button><button class="btn alt sm" data-act="tab" data-id="__fame">' + ic('trophy', 15) + 'Winners</button><button class="btn alt sm" data-act="tab" data-id="__admin">' + ic('send', 15) + 'Share links</button></div>' : '') + '</div>';
+  const lids = new Set(liveMatches().map(m => m.g.id));
+  const info = S.games.map(g => { const pr = M.progress(g); return { g, pr, o: M.overall(g), on: !pr.champ && (pr.done > 0 || lids.has(g.id)) }; });
+  let h = tickerHtml() + heroHtml(info) + liveHtml() + standHtml() + '<div class="pagehead"><h2>Games</h2>' + (isAdmin() ? '<div class="row"><button class="btn sm" data-act="newgame">' + ic('plus', 15) + 'New game</button><button class="btn alt sm" data-act="tv">' + ic('tv', 15) + 'TV mode</button><button class="btn alt sm" data-act="tab" data-id="__fame">' + ic('trophy', 15) + 'Winners</button><button class="btn alt sm" data-act="tab" data-id="__admin">' + ic('send', 15) + 'Share links</button></div>' : '') + '</div>';
   if (!S.games.length) return h + '<div class="card"><h3>No games yet</h3><p class="note">' + (isAdmin() ? 'Tap “Share links” and add your games with “Import games from file”, or tap “New game”.' : 'The organiser has not added any games yet. This page updates by itself.') + '</p></div>';
   h += '<input class="t" id="pq" placeholder="Search a player to see their games" autocomplete="off" aria-label="Search a player"><div id="pres" class="pfl"></div>';
-  const card = ({ g, pr, o }) => {
+  const card = ({ g, pr, o, on }) => {
     const pct = pr.total ? Math.round(pr.done * 100 / pr.total) : 0;
-    const st = pr.champ ? '<span class="st done">' + ic('check', 14) + 'Finished</span>' : pr.done ? '<span class="st live">Playing</span>' : '';
+    const st = pr.champ ? '<span class="st done">' + ic('check', 14) + 'Finished</span>' : on ? '<span class="st live">Playing</span>' : '';
     const dot = SEEN && SEEN[g.id] != null && g.v > SEEN[g.id];
-    return '<button class="gcard h' + hueOf(g) + (pr.done && !pr.champ ? ' on' : '') + '" data-act="tab" data-id="' + esc(g.id) + '">' + (dot ? '<i class="nd2"></i>' : '') + '<div class="gc-row">' + gicon(g) + '<div class="gc-main"><div class="gc-top"><h4>' + esc(g.name) + '</h4>' + st + '</div><div class="gc-meta">' + (g.day ? 'Day ' + g.day + ' · ' : '') + g.names.length + ' ' + plural(g, g.names.length) + (pr.total ? ' · ' + pr.done + ' of ' + pr.total + (g.format === 'time' ? ' entered' : ' matches') : '') + '</div></div></div>' + (pr.done && !pr.champ ? '<div class="bar"><i style="width:' + pct + '%"></i></div>' : '') + (pr.champ ? '<div class="gc-pod"><div class="rk r1"><em>1</em>' + esc(o.champ || '') + '</div></div>' : '') + '</button>';
+    return '<button class="gcard h' + hueOf(g) + (on ? ' on' : '') + '" data-act="tab" data-id="' + esc(g.id) + '">' + (dot ? '<i class="nd2"></i>' : '') + '<div class="gc-row">' + gicon(g) + '<div class="gc-main"><div class="gc-top"><h4>' + esc(g.name) + '</h4>' + st + '</div><div class="gc-meta">' + (g.day ? 'Day ' + g.day + ' · ' : '') + g.names.length + ' ' + plural(g, g.names.length) + (pr.total ? ' · ' + pr.done + ' of ' + pr.total + (g.format === 'time' ? ' entered' : ' matches') : '') + '</div></div></div>' + (pr.done && !pr.champ ? '<div class="bar"><i style="width:' + pct + '%"></i></div>' : '') + (pr.champ ? '<div class="gc-pod"><div class="rk r1"><em>1</em>' + esc(o.champ || '') + '</div></div>' : '') + '</button>';
   };
   const grp = (t, a) => a.length ? '<div class="sec">' + t + '</div><div class="gcards">' + a.map(card).join('') + '</div>' : '';
-  h += grp('Playing now', info.filter(x => !x.pr.champ && x.pr.done)) + grp('Not started', info.filter(x => !x.pr.champ && !x.pr.done)) + grp('Finished', info.filter(x => x.pr.champ));
+  h += grp('Playing now', info.filter(x => x.on)) + grp('Not started', info.filter(x => !x.pr.champ && !x.on)) + grp('Finished', info.filter(x => x.pr.champ));
   return h;
 }
 
@@ -1156,6 +1219,8 @@ document.addEventListener('click', async e => {
   if (a === 'bz') return actBronze(+d.i);
   if (a === 'help') return helpDialog();
   if (a === 'manage') return manageDialog();
+  if (a === 'tv') { TV = true; try { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); } catch (x) { } renderAll(); return; }
+  if (a === 'tvx') { TV = false; try { document.fullscreenElement && document.exitFullscreen(); } catch (x) { } const u = new URL(location.href); u.searchParams.delete('tv'); history.replaceState(null, '', u.pathname + u.search + u.hash); renderAll(); return; }
   if (a === 'wcard') return cardDialog(d.k, d.id);
   if (a === 'import') { const f = $('imp-file'); if (f) f.click(); return; }
   if (a === 'call') return actCall(d.c, +d.r, +d.m);
@@ -1177,6 +1242,8 @@ document.addEventListener('click', async e => {
   if (a === 'purge') { if (confirm('Delete this game forever? This cannot be undone.')) adminCall('/api/game/' + d.id + '/purge', {}, 'Deleted forever.'); return; }
   if (a === 'newkey') { if (confirm('Make a new link for this game? The old link will stop working.')) adminCall('/api/game/' + d.id + '/newkey', {}, 'New link created.'); return; }
 });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && TV) { const x = document.querySelector('[data-act=tvx]'); if (x) x.click(); } });
+setInterval(() => { const c = document.getElementById('tvclock'); if (c) c.textContent = clock(); }, 15000);
 document.addEventListener('keydown', e => {
   const h = e.target.closest && e.target.closest('.tree .hit');
   if (h && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); h.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
