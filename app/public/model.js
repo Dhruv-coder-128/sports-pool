@@ -171,18 +171,20 @@
 
   /* ---- Format 2: winner pools (16-slot brackets with byes) + loser pools + finals ---- */
   const PSZ = 16;
+  /* empty slots of a power-of-two bracket become byes (only for small brackets, up to PSZ) */
+  function bracketByes(n) { if (n < 3 || n > PSZ) return 0; let s = 2; while (s < n) s *= 2; return s - n; }
   function balancedPools(names, courts) {
     const n = names.length;
-    if (n < 4) return [names];
-    const k = Math.max(2, Math.min(Math.max(1, courts | 0), Math.floor(n / 2))), base = Math.floor(n / k), ex = n % k, out = [];
+    if (n < 6) return [names];
+    const k = Math.max(2, Math.min(Math.max(1, courts | 0), Math.floor(n / 3))), base = Math.floor(n / k), ex = n % k, out = [];
     let i = 0;
     for (let j = 0; j < k; j++) { const sz = base + (j < ex ? 1 : 0); out.push(names.slice(i, i + sz)); i += sz; }
     return out;
   }
-  /* everyone who has lost so far, in the order they lost (first loss only) */
+  /* everyone who has lost so far, in the order they lost (first loss only) — the loser of the final (runner-up) is NOT included */
   function loserList(B) {
     const seen = new Set(), out = [];
-    B.R.forEach(rd => (rd.losers || []).forEach(n => { if (n && !seen.has(n)) { seen.add(n); out.push(n); } }));
+    B.R.forEach(rd => (rd.losers || []).forEach(n => { if (n && n !== B.ru && !seen.has(n)) { seen.add(n); out.push(n); } }));
     return out;
   }
   function buildPools(g) {
@@ -199,16 +201,17 @@
     };
     const pools = list.map((names, i) => {
       let st = (g.pools && g.pools[i]) || emptySt();
-      if (f2 && names.length > PSZ / 2 && names.length < PSZ && !(st.fb && st.fb.length)) st = Object.assign({}, st, { fb: names.slice(0, PSZ - names.length) });
+      const by = f2 ? bracketByes(names.length) : 0;
+      if (by > 0 && !(st.fb && st.fb.length)) st = Object.assign({}, st, { fb: names.slice(0, by) });
       const B = build({ id: g.id + '-p' + i, names, prizes: 1, odd0: g.odd0, oddN: g.oddN, pick: g.pick, st });
-      return place(i, f2 ? 'W' + (i + 1) : pName(i), names, B, { kind: 'W', byes: st.fb && st.fb.length && f2 ? Math.min(st.fb.length, PSZ - names.length > 0 ? st.fb.length : 0) : 0 });
+      return place(i, f2 ? 'W' + (i + 1) : pName(i), names, B, { kind: 'W', byes: by });
     });
     if (f2) {
       for (let k = 0; k < nW; k++) {
-        const W = pools[k], total = Math.max(1, W.names.length - 1), got = loserList(W.B).slice(0, total);
+        const W = pools[k], total = Math.max(1, W.names.length - 2), got = loserList(W.B).slice(0, total);
         const slots = got.concat(Array.from({ length: total - got.length }, () => ({ name: null, ph: 'Loser of W' + (k + 1) })));
         const i = nW + k, st = (g.pools && g.pools[i]) || emptySt();
-        const fi = total > PSZ / 2 && total < PSZ ? Array.from({ length: PSZ - total }, (_, j) => j) : undefined;
+        const nb = bracketByes(total), fi = nb > 0 ? Array.from({ length: nb }, (_, j) => j) : undefined;
         const B = build({ id: g.id + '-l' + k, names: slots, prizes: 1, odd0: g.odd0, oddN: g.oddN, pick: g.pick, st, forcedIdx: fi });
         const p = place(i, 'L' + (k + 1), got, B, { kind: 'L', from: k });
         p.count = total;
@@ -388,6 +391,6 @@
     odd0: 'bye', oddN: 'll', pick: 'random', main: emptySt(), pools: {}, head: ''
   }, extra || {});
 
-  return { emptySt, clone, hash, pickSeeded, pName, splitPools, build, cfg, buildPools, loserList, PSZ, overall, podium, played, progress,
+  return { emptySt, clone, hash, pickSeeded, pName, splitPools, build, cfg, buildPools, loserList, bracketByes, PSZ, overall, podium, played, progress,
     persons, normP, parseTime, timeRank, clearFrom, hasResults, resetAll, normNames, cleanSt, sanitizeGame, newGame, str, KINDS, unitOf, kindDefault, cleanMembers };
 });

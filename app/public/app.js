@@ -511,12 +511,12 @@ function fmtDialog(v) {
   }
   const t = M.clone(g); t.fmt2 = true; t.pools = {}; t.main = M.emptySt();
   const P = M.buildPools(t);
-  if (!P) { toast('Format 2 needs at least 4 ' + plural(g, 4) + '.', { err: true }); return; }
+  if (!P) { toast('Format 2 needs at least 6 ' + plural(g, 6) + '.', { err: true }); return; }
   const W = P.pools.filter(p => p.kind === 'W'), nW = W.length;
-  const byes = W.map(p => p.count > M.PSZ / 2 && p.count < M.PSZ ? M.PSZ - p.count : 0);
+  const byes = W.map(p => M.bracketByes(p.count));
   openDlg('<h3>Format 2</h3><ol class="steps">' +
-    '<li><b>Winner pools.</b> ' + g.names.length + ' ' + plural(g, g.names.length) + ' go into ' + nW + ' pools (one per court): ' + W.map(p => p.title + ' ' + p.count).join(', ') + '.' + (byes.some(Boolean) ? ' Each pool is a ' + M.PSZ + '-slot bracket, so the empty slots become byes: ' + byes.join(', ') + '.' : '') + '</li>' +
-    '<li><b>Loser pools.</b> Everyone who loses goes by themselves into the loser pools (L1 = losers of W1, and so on). They are 16-slot brackets with byes too (the first ones to lose get the byes).</li>' +
+    '<li><b>Winner pools.</b> ' + g.names.length + ' ' + plural(g, g.names.length) + ' go into ' + nW + ' pools (one per court): ' + W.map(p => p.title + ' ' + p.count).join(', ') + '.' + (byes.some(Boolean) ? ' The empty slots of each bracket become byes: ' + byes.join(', ') + '.' : '') + '</li>' +
+    '<li><b>Loser pools.</b> Everyone who loses goes by themselves into the loser pools (L1 = losers of W1, and so on), except the loser of the pool’s final. The first ones to lose get the byes there.</li>' +
     '<li><b>Finals.</b> The ' + nW + ' winners (W) and the ' + nW + ' loser-pool winners (L) play the finals.</li></ol>' +
     '<p class="note">Courts: ' + P.courts + ' (change it in “How it’s played”). ' + (hasRes(g) ? 'This clears the results entered so far.' : '') + '</p>' +
     '<div class="row" style="margin-top:12px"><button class="btn" data-d="apply">Use Format 2</button><button class="btn alt" data-d="close">Cancel</button></div>', e => {
@@ -544,7 +544,7 @@ function gameHtml(g) {
   const awardsH = g.awards.length ? '<div class="card"><h3>' + ic('trophy', 18) + 'Awards</h3><div class="aw" style="margin-top:0">' + g.awards.map((a, i) => '<div><label class="f" for="aw' + i + '">' + esc(a) + '</label>' + (ed ? '<input class="t" id="aw' + i + '" data-f="aw" data-a="' + esc(a) + '" value="' + esc(g.aw[a] || '') + '" placeholder="Enter name" maxlength="60">' : '<b>' + (g.aw[a] ? esc(g.aw[a]) : '—') + '</b>') + '</div>').join('') + '</div></div>' : '';
   if (ed && !M.hasResults(g)) h += readyCard(g);
   if (g.format === 'time') { h += '<div class="toolbar"><span></span><div class="row">' + (ed ? '<button class="btn sm" data-act="manage">' + ic('sliders', 15) + 'Manage</button>' : '') + '<button class="btn alt sm" data-act="pdf1">' + ic('file', 15) + 'PDF</button></div></div>' + timeHtml(g, O.T, ed) + awardsH; return h; }
-  if (ed && g.format !== 'multi' && n >= 4) h += fmtBar(g);
+  if (ed && g.format !== 'multi' && n >= 6) h += fmtBar(g);
   h += '<div class="toolbar"><div class="seg" role="group" aria-label="View"><button data-act="view" data-v="list" aria-pressed="' + (viewNow === 'list') + '">Matches</button><button data-act="view" data-v="tree" aria-pressed="' + (viewNow === 'tree') + '">Bracket</button></div><div class="row">' + (ed ? '<button class="btn sm" data-act="manage">' + ic('sliders', 15) + 'Manage</button>' : '') + '<button class="btn alt sm" data-act="pdf1">' + ic('file', 15) + 'PDF</button></div></div>';
   if (viewNow === 'tree') h += '<div class="zoom"><button class="btn alt" data-act="zoom" data-d="-1" aria-label="Zoom out">' + ic('minus', 18) + '</button><button class="btn alt" data-act="zoom" data-d="1" aria-label="Zoom in">' + ic('plus', 18) + '</button></div>';
   // pending bye warnings
@@ -567,7 +567,7 @@ function gameHtml(g) {
     h += O.P.pools.filter(p => pv === 'all' || pv === p.i).map(p => {
       const meta = { name: p.title, unit: g.unit, prizes: 1, awards: [], aw: {}, names: p.names, members: g.members };
       const cOpts = c => Array.from({ length: O.P.courts }, (_, i) => '<option value="' + (i + 1) + '"' + (i + 1 === c ? ' selected' : '') + '>Court ' + (i + 1) + '</option>').join('');
-      return '<section class="pcard"><div class="phead"><div><h3>' + esc(p.title) + (false ? ' <select class="pcourt" data-f="pcourt" data-p="' + p.i + '" aria-label="Court for ' + esc(p.title) + '">' + cOpts(p.court) + '</select>' : ' <span class="pbadge">Court ' + p.court + '</span>') + (p.waveCount > 1 ? '<span class="pbadge">Wave ' + p.wave + '</span>' : '') + '</h3><small class="note">' + p.count + ' ' + plural(g, p.count) + (p.kind === 'W' && O.P.f2 && p.count > M.PSZ / 2 && p.count < M.PSZ ? ' · ' + (M.PSZ - p.count) + ' byes' : '') + ' · ' + p.B.matches + ' matches' + (p.kind === 'L' && p.names.length < p.count ? ' · ' + p.names.length + ' of ' + p.count + ' players known' : '') + '</small></div><div class="pwin">Winner: <b>' + (p.B.champ ? esc(p.B.champ) : '—') + '</b></div></div>' + boardHtml(meta, p.B, p.i, ed) + '</section>';
+      return '<section class="pcard"><div class="phead"><div><h3>' + esc(p.title) + (false ? ' <select class="pcourt" data-f="pcourt" data-p="' + p.i + '" aria-label="Court for ' + esc(p.title) + '">' + cOpts(p.court) + '</select>' : ' <span class="pbadge">Court ' + p.court + '</span>') + (p.waveCount > 1 ? '<span class="pbadge">Wave ' + p.wave + '</span>' : '') + '</h3><small class="note">' + p.count + ' ' + plural(g, p.count) + (p.kind === 'W' && O.P.f2 && M.bracketByes(p.count) ? ' · ' + M.bracketByes(p.count) + ' byes' : '') + ' · ' + p.B.matches + ' matches' + (p.kind === 'L' && p.names.length < p.count ? ' · ' + p.names.length + ' of ' + p.count + ' players known' : '') + '</small></div><div class="pwin">Winner: <b>' + (p.B.champ ? esc(p.B.champ) : '—') + '</b></div></div>' + boardHtml(meta, p.B, p.i, ed) + '</section>';
     }).join('');
     if (pv === 'all' || pv === 'f')     h += '<section class="pcard finals" id="finals-card"><div class="phead"><div><h3>Championship Finals</h3><small class="note">' + O.P.fNames.length + ' qualifiers · ' + O.P.fB.matches + ' matches</small></div><div class="pwin">Champion: <b>' + (O.P.fB.champ ? esc(O.P.fB.champ) : '—') + '</b></div></div>' + boardHtml(Object.assign({}, g, { names: O.P.fNames }), O.P.fB, '', ed) + '</section>';
   } else h += boardHtml(g, O.B, '', ed);
