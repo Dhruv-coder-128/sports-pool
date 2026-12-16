@@ -83,6 +83,9 @@
           const set = new Set(st.fb), f = [];
           slots.forEach((s, i) => { if (s.name && set.has(s.name)) f.push(i); });
           if (L - f.length >= 2) forced = f;
+        } else if (r === 0 && Array.isArray(c.forcedIdx) && c.forcedIdx.length) {
+          const f = c.forcedIdx.filter(i => i >= 0 && i < L);
+          if (L - f.length >= 2) forced = f;
         }
         const idxs = [];
         for (let i = 0; i < L; i++) if (!forced.includes(i)) idxs.push(i);
@@ -166,24 +169,64 @@
 
   const cfg = (g, over) => Object.assign({ id: g.id, per: g.format === 'multi' ? int(g.per, 3, 6, 4) : 2, prizes: g.format === 'multi' ? 1 : g.prizes, odd0: g.odd0, oddN: g.oddN, pick: g.pick, st: g.main, names: g.names }, over || {});
 
+  /* ---- Format 2: winner pools (16-slot brackets with byes) + loser pools + finals ---- */
+  const PSZ = 16;
+  function balancedPools(names, courts) {
+    const n = names.length;
+    if (n < 4) return [names];
+    const k = Math.max(2, Math.min(Math.max(1, courts | 0), Math.floor(n / 2))), base = Math.floor(n / k), ex = n % k, out = [];
+    let i = 0;
+    for (let j = 0; j < k; j++) { const sz = base + (j < ex ? 1 : 0); out.push(names.slice(i, i + sz)); i += sz; }
+    return out;
+  }
+  /* everyone who has lost so far, in the order they lost (first loss only) */
+  function loserList(B) {
+    const seen = new Set(), out = [];
+    B.R.forEach(rd => (rd.losers || []).forEach(n => { if (n && !seen.has(n)) { seen.add(n); out.push(n); } }));
+    return out;
+  }
   function buildPools(g) {
     if (g.format === 'multi' || g.format === 'time') return null;
-    const list = splitPools(g.names, g.poolSize, g.poolPattern);
+    const f2 = !!g.fmt2;
+    const list = f2 ? balancedPools(g.names, g.courts) : splitPools(g.names, g.poolSize, g.poolPattern);
     if (list.length <= 1) return null;
-    const courts = Math.max(1, g.courts || 4), counts = {};
-    const pools = list.map((names, i) => {
-      const st = (g.pools && g.pools[i]) || emptySt();
-      const B = build({ id: g.id + '-p' + i, names, prizes: 1, odd0: g.odd0, oddN: g.oddN, pick: g.pick, st });
+    const courts = Math.max(1, g.courts || 4), counts = {}, nW = list.length;
+    const place = (i, title, names, B, extra) => {
       const raw = +((g.poolCourts && g.poolCourts[i]) || 0);
       const court = (raw >= 1 && raw <= courts) ? raw : ((i % courts) + 1);
       counts[court] = (counts[court] || 0) + 1;
-      return { i, title: pName(i), court, wave: counts[court], names, B };
+      return Object.assign({ i, title, court, wave: counts[court], names, B, count: names.length }, extra || {});
+    };
+    const pools = list.map((names, i) => {
+      let st = (g.pools && g.pools[i]) || emptySt();
+      if (f2 && names.length > PSZ / 2 && names.length < PSZ && !(st.fb && st.fb.length)) st = Object.assign({}, st, { fb: names.slice(0, PSZ - names.length) });
+      const B = build({ id: g.id + '-p' + i, names, prizes: 1, odd0: g.odd0, oddN: g.oddN, pick: g.pick, st });
+      return place(i, f2 ? 'W' + (i + 1) : pName(i), names, B, { kind: 'W', byes: st.fb && st.fb.length && f2 ? Math.min(st.fb.length, PSZ - names.length > 0 ? st.fb.length : 0) : 0 });
     });
+    if (f2) {
+      for (let k = 0; k < nW; k++) {
+        const W = pools[k], total = Math.max(1, W.names.length - 1), got = loserList(W.B).slice(0, total);
+        const slots = got.concat(Array.from({ length: total - got.length }, () => ({ name: null, ph: 'Loser of W' + (k + 1) })));
+        const i = nW + k, st = (g.pools && g.pools[i]) || emptySt();
+        const fi = total > PSZ / 2 && total < PSZ ? Array.from({ length: PSZ - total }, (_, j) => j) : undefined;
+        const B = build({ id: g.id + '-l' + k, names: slots, prizes: 1, odd0: g.odd0, oddN: g.oddN, pick: g.pick, st, forcedIdx: fi });
+        const p = place(i, 'L' + (k + 1), got, B, { kind: 'L', from: k });
+        p.count = total;
+        pools.push(p);
+      }
+    }
     const waveCount = Math.max.apply(null, Object.values(counts));
     pools.forEach(p => p.waveCount = waveCount);
-    const fNames = pools.map(p => ({ name: p.B.champ, ph: p.title + ' winner' }));
+    let fNames;
+    if (f2) {
+      fNames = [];
+      for (let k = 0; k < nW; k++) {
+        const j = k % 2 === 0 ? (k + 1 < nW ? k + 1 : k) : k - 1;   // a winner meets a loser-pool winner from a DIFFERENT pool
+        fNames.push({ name: pools[k].B.champ, ph: pools[k].title + ' winner' }, { name: pools[nW + j].B.champ, ph: pools[nW + j].title + ' winner' });
+      }
+    } else fNames = pools.map(p => ({ name: p.B.champ, ph: p.title + ' winner' }));
     const fB = build(cfg(g, { id: g.id + '-f', names: fNames }));
-    return { pools, fB, fNames, courts, poolMatches: pools.reduce((a, p) => a + p.B.matches, 0) };
+    return { pools, fB, fNames, courts, nW, f2, poolMatches: pools.reduce((a, p) => a + p.B.matches, 0) };
   }
 
   /* overall bracket info for a game, whatever the format */
@@ -329,6 +372,7 @@
       courts: int(g.courts, 1, 32, 4),
       poolPattern: str(g.poolPattern, 80).replace(/[^\d,;+ ]/g, ''),
       poolCourts,
+      fmt2: !!g.fmt2,
       names,
       odd0: g.odd0 === 'three' ? 'three' : 'bye',
       oddN: ['ll', 'bye', 'three'].includes(g.oddN) ? g.oddN : 'll',
@@ -344,6 +388,6 @@
     odd0: 'bye', oddN: 'll', pick: 'random', main: emptySt(), pools: {}, head: ''
   }, extra || {});
 
-  return { emptySt, clone, hash, pickSeeded, pName, splitPools, build, cfg, buildPools, overall, podium, played, progress,
+  return { emptySt, clone, hash, pickSeeded, pName, splitPools, build, cfg, buildPools, loserList, PSZ, overall, podium, played, progress,
     persons, normP, parseTime, timeRank, clearFrom, hasResults, resetAll, normNames, cleanSt, sanitizeGame, newGame, str, KINDS, unitOf, kindDefault, cleanMembers };
 });

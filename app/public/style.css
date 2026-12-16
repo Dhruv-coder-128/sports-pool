@@ -1539,3 +1539,6 @@ body.tv .sl{font-size:18px}
 .pagehead{flex-wrap:wrap;gap:10px}
 .pagehead .btn{white-space:nowrap}
 .stand+.pagehead,.lvs+.pagehead,.hero+.pagehead,.tick+.pagehead{margin-top:24px}
+
+.fmtbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0 0}
+.fmtbar .note{margin:0}
