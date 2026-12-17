@@ -1549,3 +1549,14 @@ body.tv .sl{font-size:18px}
 .chip.star.on svg{fill:var(--accent);stroke:var(--accent)}
 .qrbox{display:flex;justify-content:center;padding:12px;background:#fff;border-radius:12px;margin:10px 0}
 .qrbox svg{width:min(260px,70vw);height:auto}
+/* mobile toolbar fix: view switch on its own row, buttons share the next row */
+@media(max-width:600px){
+  .toolbar{flex-wrap:wrap;gap:10px}
+  .toolbar .seg{flex:1 1 100%;width:100%}
+  .toolbar>.row{flex:1 1 100%;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
+  .toolbar>.row .btn{justify-content:center;padding-left:8px;padding-right:8px;white-space:nowrap}
+  .zoom{justify-content:flex-end}
+  .fmtbar{gap:6px 10px}
+  .fmtbar .seg{flex:1 1 100%}
+  .meta{gap:8px 10px}
+}
