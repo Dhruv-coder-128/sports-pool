@@ -282,7 +282,7 @@ async function boot() {
   if (R_URL && R_TOKEN) {
     try {
       const v = await remote(['GET', R_KEY]);
-      if (v) { db = JSON.parse(v); if (process.env.ADMIN_KEY) db.adminKey = process.env.ADMIN_KEY; console.log('Loaded data from cloud storage.'); try { await remote(['SET', R_KEY + ':backup', v]); } catch (e) { } if (ensureDefaults()) { await remote(['SET', R_KEY, JSON.stringify(db)]); } }
+      if (v) { db = JSON.parse(v); if (!Array.isArray(db.hist)) db.hist = []; if (process.env.ADMIN_KEY) db.adminKey = process.env.ADMIN_KEY; console.log('Loaded data from cloud storage.'); try { await remote(['SET', R_KEY + ':backup', v]); } catch (e) { } if (ensureDefaults()) { await remote(['SET', R_KEY, JSON.stringify(db)]); } }
       else { console.log('Cloud storage is empty, starting fresh.'); await remote(['SET', R_KEY, JSON.stringify(db)]); }
       remoteReady = true;
     } catch (e) { console.error('Cannot reach cloud storage, refusing to start so no data is overwritten:', e.message); process.exit(1); }
