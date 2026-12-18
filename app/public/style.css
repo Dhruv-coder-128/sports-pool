@@ -1595,6 +1595,7 @@ body{background:var(--bg);background-image:radial-gradient(900px 420px at 85% -1
   .bnb{position:absolute;top:2px;left:calc(50% + 6px);background:var(--live);color:#fff;font:700 10px/1 Inter,sans-serif;padding:3px 5px;border-radius:99px;font-style:normal}
   main{padding-bottom:calc(86px + var(--sa-b))}
   #bell{display:none}
+  .qa [data-act=tv]{display:none}
   #toasts{bottom:calc(82px + var(--sa-b))}
 }
 @media(min-width:701px){.bnav{display:none}}
