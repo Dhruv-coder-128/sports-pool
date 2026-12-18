@@ -16,17 +16,31 @@ function seed() {
     ['cricket', 'Box Cricket', 10, 'Team', 2, ['Best Batsman', 'Best Bowler', 'Man of the Series']],
     ['tug', 'Tug of War', 7, 'Team', 1], ['badminton', 'Badminton', 42, 'Player', 3, null, { poolSize: 8, courts: 4 }],
     ['pickleball', 'Pickleball', 26, 'Player', 3], ['shadow', 'Shadow Fight', 11, 'Player', 1],
-    ['carrom', 'Carrom', 20, 'Team', 1], ['ff', 'Free Fire', 17, 'Team', 2], ['chess', 'Chess', 12, 'Player', 1]
+    ['carrom', 'Carrom', 20, 'Team', 1], ['carrom-girls', 'Carrom (Girls)', 8, 'Player', 1, null, { kind: 'solo' }],
+    ['ff', 'Free Fire', 17, 'Team', 2], ['chess', 'Chess', 12, 'Player', 1]
   ];
   return D.map(([id, name, n, unit, prizes, awards, extra]) => Object.assign(
     M.newGame(id, name, unit, n, prizes, Object.assign({ awards: awards || [] }, extra || {})),
     { key: rand(12), v: 1, createdAt: Date.now(), updatedAt: Date.now(), deleted: null }));
+}
+function ensureDefaults() {
+  if (!db || !Array.isArray(db.games)) return false;
+  if (db.games.some(g => g.id === 'carrom-girls' || String(g.name || '').toLowerCase() === 'carrom (girls)')) return false;
+  const g = Object.assign(
+    M.newGame('carrom-girls', 'Carrom (Girls)', 'Player', 8, 1, { awards: [], kind: 'solo' }),
+    { key: rand(12), v: 1, createdAt: Date.now(), updatedAt: Date.now(), deleted: null }
+  );
+  const idx = db.games.findIndex(x => x.id === 'carrom' || /^carrom\b/i.test(x.name || ''));
+  if (idx >= 0) db.games.splice(idx + 1, 0, g);
+  else db.games.push(g);
+  return true;
 }
 let db;
 function load() {
   try { db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); } catch (e) { db = null; }
   if (!db || !Array.isArray(db.games)) db = { ev: 'Sports Day 2026', adminKey: rand(10), rev: 1, seq: 0, games: seed(), feed: [] };
   if (process.env.ADMIN_KEY) db.adminKey = process.env.ADMIN_KEY;
+  ensureDefaults();
   save();
 }
 let saveTimer = null;
@@ -240,7 +254,7 @@ async function boot() {
   if (R_URL && R_TOKEN) {
     try {
       const v = await remote(['GET', R_KEY]);
-      if (v) { db = JSON.parse(v); if (process.env.ADMIN_KEY) db.adminKey = process.env.ADMIN_KEY; console.log('Loaded data from cloud storage.'); try { await remote(['SET', R_KEY + ':backup', v]); } catch (e) { } }
+      if (v) { db = JSON.parse(v); if (process.env.ADMIN_KEY) db.adminKey = process.env.ADMIN_KEY; console.log('Loaded data from cloud storage.'); try { await remote(['SET', R_KEY + ':backup', v]); } catch (e) { } if (ensureDefaults()) { await remote(['SET', R_KEY, JSON.stringify(db)]); } }
       else { console.log('Cloud storage is empty, starting fresh.'); await remote(['SET', R_KEY, JSON.stringify(db)]); }
       remoteReady = true;
     } catch (e) { console.error('Cannot reach cloud storage, refusing to start so no data is overwritten:', e.message); process.exit(1); }
