@@ -190,7 +190,16 @@
   function buildPools(g) {
     if (g.format === 'multi' || g.format === 'time') return null;
     const f2 = !!g.fmt2;
-    const list = f2 ? balancedPools(g.names, g.courts) : splitPools(g.names, g.poolSize, g.poolPattern);
+    let list = f2 ? balancedPools(g.names, g.courts) : splitPools(g.names, g.poolSize, g.poolPattern);
+    if (g.pmap && list.length > 1) {   // admin moved some players to another pool
+      const L = list.map(a => a.slice());
+      Object.keys(g.pmap).forEach(n => {
+        const t = g.pmap[n], from = L.findIndex(a => a.includes(n));
+        if (from < 0 || !(t >= 0 && t < L.length) || from === t || L[from].length <= (f2 ? 3 : 2)) return;
+        L[from].splice(L[from].indexOf(n), 1); L[t].push(n);
+      });
+      list = L;
+    }
     if (list.length <= 1) return null;
     const courts = Math.max(1, g.courts || 4), counts = {}, nW = list.length;
     const place = (i, title, names, B, extra) => {
@@ -347,6 +356,11 @@
     return o;
   }
   /* returns a clean game (editable fields only) or {error} */
+  function cleanPmap(p, names) {
+    const o = {}, set = new Set(names);
+    if (p && typeof p === 'object') for (const [k, v] of Object.entries(p)) if (set.has(k) && Number.isInteger(v) && v >= 0 && v < 32) o[k] = v;
+    return o;
+  }
   function sanitizeGame(g) {
     if (!g || typeof g !== 'object') return { error: 'Bad game' };
     const names = normNames(Array.isArray(g.names) ? g.names : [], 256);
@@ -376,6 +390,7 @@
       poolPattern: str(g.poolPattern, 80).replace(/[^\d,;+ ]/g, ''),
       poolCourts,
       fmt2: !!g.fmt2,
+      pmap: cleanPmap(g.pmap, names),
       names,
       odd0: g.odd0 === 'three' ? 'three' : 'bye',
       oddN: ['ll', 'bye', 'three'].includes(g.oddN) ? g.oddN : 'll',

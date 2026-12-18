@@ -40,6 +40,7 @@ function load() {
   try { db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); } catch (e) { db = null; }
   if (!db || !Array.isArray(db.games)) db = { ev: 'Sports Day 2026', adminKey: rand(10), rev: 1, seq: 0, games: seed(), feed: [] };
   if (process.env.ADMIN_KEY) db.adminKey = process.env.ADMIN_KEY;
+  if (!Array.isArray(db.hist)) db.hist = [];
   ensureDefaults();
   save();
 }
@@ -62,12 +63,18 @@ async function remote(cmd) {
   if (!r.ok || j.error) throw new Error(j.error || ('HTTP ' + r.status));
   return j.result;
 }
-let rBusy = false, rDirty = false;
+let rBusy = false, rDirty = false, lastSnap = 0;
 async function pushRemote() {
   if (!R_URL || !R_TOKEN || !remoteReady) return;
   if (rBusy) { rDirty = true; return; }
   rBusy = true;
-  try { do { rDirty = false; await remote(['SET', R_KEY, JSON.stringify(db)]); } while (rDirty); }
+  try {
+    do {
+      rDirty = false; const v = JSON.stringify(db);
+      await remote(['SET', R_KEY, v]);
+      if (Date.now() - lastSnap > 10 * 60 * 1000) { lastSnap = Date.now(); try { await remote(['SET', R_KEY + ':snap:' + (Math.floor(Date.now() / 600000) % 6), v]); } catch (e) { } }   // rolling backups: the last ~hour, every 10 minutes
+    } while (rDirty);
+  }
   catch (e) { console.error('remote save failed:', e.message); setTimeout(pushRemote, 5000); }
   finally { rBusy = false; }
 }
@@ -99,7 +106,8 @@ function stateFor(me) {
     rev: db.rev, ev: db.ev, me, now: Date.now(),
     games: db.games.filter(g => !g.deleted).map(g => pubGame(g, admin)),
     trash: admin ? db.games.filter(g => g.deleted).map(g => pubGame(g, true)) : [],
-    feed: db.feed.slice(-120)
+    feed: db.feed.slice(-120),
+    hist: admin ? db.hist.map(h => ({ id: h.id, t: h.t, gid: h.gid, g: h.g, by: h.by, text: h.text })).slice(-25) : me.role === 'head' ? db.hist.filter(h => h.gid === me.gid).map(h => ({ id: h.id, t: h.t, gid: h.gid, g: h.g, by: h.by, text: h.text })).slice(-10) : []
   };
 }
 function send(res, code, obj) {
@@ -143,11 +151,31 @@ async function api(req, res, url) {
     const c = M.sanitizeGame(body.game);
     if (c.error) return send(res, 400, { error: c.error });
     if (me.role !== 'admin') c.head = g.head;
+    const prev = M.sanitizeGame(g), notes0 = noteList(body.notes);
+    if (JSON.stringify(prev) !== JSON.stringify(c)) {   // remember the state before this change so it can be undone
+      db.hist.push({ id: ++db.seq, t: Date.now(), gid: g.id, g: g.name, by: me.label, text: (notes0[0] && notes0[0].text) || 'Game updated', prev });
+      if (db.hist.length > 40) db.hist = db.hist.slice(-40);
+    }
     Object.assign(g, c);
     g.v++; g.updatedAt = Date.now();
-    noteList(body.notes).forEach(n => addEvent(me, g, n.kind, n.text));
+    notes0.forEach(n => addEvent(me, g, n.kind, n.text));
     commit();
     return send(res, 200, { game: pubGame(g, me.role === 'admin'), rev: db.rev });
+  }
+
+  if (method === 'POST' && p === '/api/undo') {
+    const i = db.hist.findIndex(h => h.id === +body.id);
+    if (i < 0) return send(res, 404, { error: 'This change can no longer be undone' });
+    const h = db.hist[i], g = db.games.find(x => x.id === h.gid && !x.deleted);
+    if (!g) return send(res, 404, { error: 'Game not found' });
+    if (!(me.role === 'admin' || (me.role === 'head' && me.gid === g.id))) return send(res, 403, { error: 'Not allowed' });
+    const keepHead = me.role !== 'admin' ? g.head : null;
+    Object.assign(g, h.prev); if (keepHead != null) g.head = keepHead;
+    db.hist = db.hist.filter(x => !(x.gid === h.gid && x.id >= h.id));   // this and any later changes of the game are undone
+    g.v++; g.updatedAt = Date.now();
+    addEvent(me, g, 'settings', g.name + ': last change undone (' + h.text + ')');
+    commit();
+    return send(res, 200, { game: pubGame(g, me.role === 'admin') });
   }
 
   /* everything below is admin only */

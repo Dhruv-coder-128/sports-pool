@@ -62,7 +62,7 @@ const rawGet = k => { try { return localStorage.getItem(k) || ''; } catch (e) { 
 const rawSet = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) { } };
 
 /* ---------------- state ---------------- */
-let S = { rev: 0, ev: 'Sports Day', me: { role: 'viewer', actor: 'viewer' }, games: [], trash: [], feed: [] };
+let S = { rev: 0, ev: 'Sports Day', me: { role: 'viewer', actor: 'viewer' }, games: [], trash: [], feed: [], hist: [] };
 let KEY = rawGet('sd_key');
 let CUR = LS.get('sd_cur', '__home');
 let VIEW = LS.get('sd_view', innerWidth < 700 ? 'list' : 'tree'); if (VIEW !== 'tree') VIEW = 'list';
@@ -244,18 +244,37 @@ function bracketOf(g, c) { const O = M.overall(g); return ctxKey(c) == null ? O.
 const ctxLabel = (g, c) => { if (ctxKey(c) == null) return M.overall(g).P ? 'Finals' : g.name; const P = M.overall(g).P; return P && P.pools[ctxKey(c)] ? P.pools[ctxKey(c)].title : M.pName(ctxKey(c)); };
 
 /* if a pool winner changes, the finals built on it are no longer valid */
-function poolFix(g, g0, c) {
-  if (ctxKey(c) == null) return;
-  const k = ctxKey(c), a = M.overall(g0).P;
-  let b = M.overall(g).P;
-  if (!a || !b) return;
-  // Format 2: if the order of who lost in a winner pool changed, its loser pool must start again
-  if (b.f2 && k < b.nW && a.pools[k] && b.pools[k]) {
-    const la = M.loserList(a.pools[k].B), lb = M.loserList(b.pools[k].B);
-    if (la.some((n, i) => lb[i] !== n)) { g.pools[b.nW + k] = M.emptySt(); b = M.overall(g).P; }
-  }
-  if (a.pools.some((p, i) => b.pools[i] && p.B.champ !== b.pools[i].B.champ)) g.main = M.emptySt();
+/* After any change: keep every result that is still valid and drop only the ones whose players changed
+   (a result stays if the same players still meet in the same match; everything else on that path is cleared). */
+function ctxList(g) {
+  const O = M.overall(g), out = [];
+  if (O.P) { O.P.pools.forEach(p => { if (g.pools[p.i]) out.push({ st: g.pools[p.i], B: p.B, id: 'p' + p.i }); }); if (g.main) out.push({ st: g.main, B: O.P.fB, id: 'f' }); }
+  else if (g.main) out.push({ st: g.main, B: O.B, id: 'm' });
+  return out;
 }
+const partOf = (B, r, m) => { const rd = B.R[r], mt = rd && rd.mt[m]; return mt ? mt.gr.map(i => rd.slots[i].name || '').sort().join('|') : null; };
+function prune(g, g0) {
+  const old = {}; ctxList(g0).forEach(c => { old[c.id] = c.B; });
+  for (let it = 0; it < 12; it++) {
+    let ch = false;
+    ctxList(g).forEach(c => {
+      const Bo = old[c.id], st = c.st;
+      const keys = new Set([...Object.keys(st.res || {}), ...Object.keys(st.sc || {}), ...Object.keys(st.live || {}), ...Object.keys(st.pp || {})]);
+      keys.forEach(k => {
+        let bad = false;
+        if (k === 'bronze') { const lo = x => x && x.semi ? x.semi.lo.slice().sort().join('|') : null; bad = !c.B.semi || (Bo && lo(Bo) !== lo(c.B)); }
+        else {
+          const [r, m] = k.split('-').map(Number), mn = c.B.R[r] && c.B.R[r].mt[m];
+          if (!mn || (!mn.ready && !mn.bye)) bad = true;
+          else if (Bo && Bo.R[r] && Bo.R[r].mt[m] && partOf(Bo, r, m) !== partOf(c.B, r, m)) bad = true;
+        }
+        if (bad) { ['res', 'sc', 'live', 'pp'].forEach(t => { if (st[t] && k in st[t]) { delete st[t][k]; ch = true; } }); }
+      });
+    });
+    if (!ch) break;
+  }
+}
+function poolFix(g, g0) { prune(g, g0); }
 function champNotes(g, g0, c) {
   const notes = [], a = M.overall(g0), b = M.overall(g);
   if (ctxKey(c) != null && a.P && b.P) {
@@ -273,7 +292,6 @@ function actWin(c, r, m, k) {
     const st = stOf(g, c), key = r + '-' + m, was = st.res[key];
     if (was === k) delete st.res[key]; else st.res[key] = k;
     delete st.live[key]; delete st.pp[key];
-    M.clearFrom(st, r + 1); delete st.ll[r + 1];
     poolFix(g, g0, c);
     const win = rd.slots[mm.gr[k]].name, others = mm.gr.filter((x, i) => i !== k).map(x => rd.slots[x].name);
     const where = ctxLabel(g, c) + ' · ' + rname(rd.slots.length, r) + ' · M' + mm.no + (mm.span > 1 ? '–' + (mm.no + mm.span - 1) : '');
@@ -304,8 +322,7 @@ function actScore(c, r, m, val) {
 function setPick(kind, c, r, name) {
   mutate((g, g0) => {
     const B0 = bracketOf(g0, c), st = stOf(g, c);
-    if (kind === 'by') { M.clearFrom(st, r); st.by[r] = name; }
-    else { M.clearFrom(st, r); st.ll[r] = name; }
+    if (kind === 'by') st.by[r] = name; else st.ll[r] = name;
     poolFix(g, g0, c);
     return [{ kind: kind, text: ctxLabel(g, c) + ' · ' + rname(B0.R[r].slots.length, r) + ': ' + name + (kind === 'by' ? ' gets a bye' : ' is the lucky loser') }];
   });
@@ -484,6 +501,12 @@ function renderHead() {
   $('theme').innerHTML = ic(THEME === 'dark' ? 'sun' : 'moon', 20);
   $('role').innerHTML = ic('user', 20) + (S.me.role !== 'viewer' ? '<span class="pip"></span>' : '');
   $('role').title = S.me.role === 'admin' ? 'Signed in as admin' : S.me.role === 'head' ? 'Signed in as game head' : 'Sign in';
+  const bn = $('bnav');
+  if (bn) {
+    const it = (act, icon, label, id, on, extra) => '<button class="bn' + (on ? ' on' : '') + '" data-act="' + act + '"' + (id ? ' data-id="' + id + '"' : '') + '>' + ic(icon, 22) + (extra || '') + '<span>' + label + '</span></button>';
+    bn.innerHTML = it('tab', 'home', 'Home', '__home', CUR === '__home') + it('bell', 'bell', 'Updates', '', false, n ? '<i class="bnb">' + (n > 99 ? '99+' : n) + '</i>' : '') + (admin ? it('tab', 'send', 'Share', '__admin', CUR === '__admin') + it('tab', 'trophy', 'Winners', '__fame', CUR === '__fame') : it('account', 'user', 'Me', '', false) + it('theme', THEME === 'dark' ? 'sun' : 'moon', THEME === 'dark' ? 'Light' : 'Dark', '', false));
+    bn.hidden = !!TV;
+  }
   $('tabs').innerHTML = CUR === '__home' ? '' : '<button class="back" data-act="tab" data-id="__home">' + ic('back', 18) + 'All games</button>';
 }
 const unreadCount = () => READ == null ? 0 : S.feed.filter(e => e.id > READ && e.actor !== S.me.actor).length;
@@ -551,6 +574,7 @@ function gameHtml(g) {
   if (g.format === 'time') { h += '<div class="toolbar"><span></span><div class="row">' + (ed ? '<button class="btn sm" data-act="manage">' + ic('sliders', 15) + 'Manage</button>' : '') + '<button class="btn alt sm" data-act="print1">' + ic('printer', 15) + 'Print</button><button class="btn alt sm" data-act="pdf1">' + ic('file', 15) + 'PDF</button></div></div>' + timeHtml(g, O.T, ed) + awardsH; return h; }
   if (ed && g.format !== 'multi' && n >= 6) h += fmtBar(g);
   h += '<div class="toolbar"><div class="seg" role="group" aria-label="View"><button data-act="view" data-v="list" aria-pressed="' + (viewNow === 'list') + '">Matches</button><button data-act="view" data-v="tree" aria-pressed="' + (viewNow === 'tree') + '">Bracket</button></div><div class="row">' + (ed ? '<button class="btn sm" data-act="manage">' + ic('sliders', 15) + 'Manage</button>' : '') + '<button class="btn alt sm" data-act="print1">' + ic('printer', 15) + 'Print</button><button class="btn alt sm" data-act="pdf1">' + ic('file', 15) + 'PDF</button></div></div>';
+  if (ed) h += undoBar(g);
   if (viewNow === 'tree') h += '<div class="zoom"><button class="btn alt" data-act="zoom" data-d="-1" aria-label="Zoom out">' + ic('minus', 18) + '</button><button class="btn alt" data-act="zoom" data-d="1" aria-label="Zoom in">' + ic('plus', 18) + '</button></div>';
   // pending bye warnings
   const pend = [];
@@ -578,6 +602,16 @@ function gameHtml(g) {
   } else h += boardHtml(g, O.B, '', ed);
   h += awardsH;
   return h;
+}
+const lastHist = g => (S.hist || []).filter(h => h.gid === g.id).slice(-1)[0];
+function undoBar(g) {
+  const h = lastHist(g); if (!h) return '';
+  return '<div class="undobar"><span>' + ic('reset', 15) + '<b>Last change:</b> ' + esc(h.text) + '</span><button class="btn sm alt" data-act="undo" data-id="' + h.id + '">Undo</button></div>';
+}
+async function undoChange(id) {
+  const h = (S.hist || []).find(x => x.id === +id); if (!h) return;
+  if (!confirm('Undo this change?\n\n' + h.text + '\n\nThis also undoes any later changes to this game.')) return;
+  try { await api('POST', '/api/undo', { id: +id }); toast('Change undone.'); await refresh(); } catch (e) { toast(e.message, { err: true }); }
 }
 function boardHtml(meta, B, c, ed) {
   if (viewNow === 'tree') return '<div class="board">' + toSvg(layout(meta, B, false, ed), c) + '</div>';
@@ -607,9 +641,8 @@ function byeDialog(c) {
     const sel = [...document.querySelectorAll('#dlg input[type=checkbox]')].filter(x => x.checked).map(x => names[+x.dataset.i]);
     if (sel.length > names.length - 2) { toast('At least 2 must play.', { err: true }); return; }
     if (sel.length === cur.size && sel.every(x => cur.has(x))) return $('dlg').close();
-    if (Object.keys(st.res || {}).length && !confirm('This clears the results of this bracket. Continue?')) return;
     $('dlg').close();
-    mutate((x, x0) => { const s2 = stOf(x, c); M.clearFrom(s2, 0); s2.fb = sel; poolFix(x, x0, c); return [{ kind: 'settings', text: ctxLabel(x, c) + ': ' + (sel.length ? sel.join(', ') + (sel.length > 1 ? ' get byes' : ' gets a bye') : 'no assigned byes') }]; });
+    mutate((x, x0) => { const s2 = stOf(x, c); s2.fb = sel; poolFix(x, x0, c); return [{ kind: 'settings', text: ctxLabel(x, c) + ': ' + (sel.length ? sel.join(', ') + (sel.length > 1 ? ' get byes' : ' gets a bye') : 'no assigned byes') }]; });
   });
 }
 /* who is playing right now, across ALL games (a head taps "Call to play") */
@@ -770,7 +803,7 @@ function heroHtml(info) {
 function homeHtml() {
   const lids = new Set(liveMatches().map(m => m.g.id));
   const info = S.games.map(g => { const pr = M.progress(g); return { g, pr, o: M.overall(g), on: !pr.champ && (pr.done > 0 || lids.has(g.id)) }; });
-  let h = tickerHtml() + heroHtml(info) + liveHtml() + standHtml() + '<div class="pagehead"><h2>Games</h2>' + (isAdmin() ? '<div class="row"><button class="btn sm" data-act="newgame">' + ic('plus', 15) + 'New game</button><button class="btn alt sm" data-act="tv">' + ic('tv', 15) + 'TV mode</button><button class="btn alt sm" data-act="tab" data-id="__fame">' + ic('trophy', 15) + 'Winners</button><button class="btn alt sm" data-act="tab" data-id="__admin">' + ic('send', 15) + 'Share links</button></div>' : '') + '</div>';
+  let h = tickerHtml() + heroHtml(info) + liveHtml() + standHtml() + '<div class="pagehead"><h2>Games</h2></div>' + (isAdmin() ? '<div class="qa"><button data-act="newgame">' + ic('plus', 22) + '<span>New game</span></button><button data-act="tv">' + ic('tv', 22) + '<span>TV mode</span></button><button data-act="tab" data-id="__fame">' + ic('trophy', 22) + '<span>Winners</span></button><button data-act="tab" data-id="__admin">' + ic('send', 22) + '<span>Share</span></button></div>' : '');
   if (!S.games.length) return h + '<div class="card"><h3>No games yet</h3><p class="note">' + (isAdmin() ? 'Tap “Share links” and add your games with “Import games from file”, or tap “New game”.' : 'The organiser has not added any games yet. This page updates by itself.') + '</p></div>';
   h += '<input class="t" id="pq" placeholder="Search a player to see their games" autocomplete="off" aria-label="Search a player"><div id="pres" class="pfl"></div>';
   const card = ({ g, pr, o, on }) => {
@@ -796,6 +829,7 @@ function adminHtml() {
   h += '<div class="card"><h3>1. Everyone (view only)</h3>' + lrow('Scoreboard link', 'Anyone with this link can watch. No one can change anything.', base + '/', 'Live scores for ' + S.ev + ': ', '<button class="btn sm alt" data-act="qr" data-t="' + esc(base + '/') + '" data-n="Live scoreboard">' + ic('qr', 15) + 'QR</button>') + '</div>';
   h += '<div class="card"><h3>2. Game heads</h3><p class="note">Send each head their own link. They can change only their own game.</p>' + S.games.map(g => lrow(g.name, g.head ? esc(g.head) : '', base + '/?k=' + g.key, 'You are the head of ' + g.name + ' for ' + S.ev + '. Open this link to update scores: ', '<button class="btn sm alt" data-act="qr" data-t="' + esc(base + '/?k=' + g.key) + '" data-n="' + esc(g.name) + '">' + ic('qr', 15) + 'QR</button><button class="btn sm alt" data-act="newkey" data-id="' + esc(g.id) + '">Reset link</button>')).join('') + '</div>';
   h += '<div class="card"><h3>3. Your admin link</h3><p class="note">Private. It lets you edit everything. Open it on your other devices.</p><div class="row"><button class="btn sm" data-act="copy" data-t="' + esc(base + '/?k=' + KEY) + '">' + ic('copy', 15) + 'Copy admin link</button></div></div>';
+  if ((S.hist || []).length) h += '<div class="card"><h3>Recent changes</h3><p class="note">Made a mistake? Undo it here. Everything is also backed up automatically.</p>' + S.hist.slice().reverse().slice(0, 12).map(x => '<div class="hrow"><b>' + esc(x.g) + '</b><span class="note" style="margin:0">' + esc(x.text) + ' · ' + esc(x.by) + ' · ' + ago(x.t) + '</span><div class="row"><button class="btn sm alt" data-act="undo" data-id="' + x.id + '">' + ic('reset', 15) + 'Undo</button></div></div>').join('') + '</div>';
   if (S.trash.length) h += '<div class="card"><h3>Removed games</h3>' + S.trash.map(g => '<div class="hrow"><b>' + esc(g.name) + '</b><div class="row"><button class="btn sm" data-act="restore" data-id="' + esc(g.id) + '">Restore</button><button class="btn sm red" data-act="purge" data-id="' + esc(g.id) + '">Delete forever</button></div></div>').join('') + '</div>';
   return h;
 }
@@ -913,10 +947,28 @@ const actionsHtml = g => '';
 function manageDialog() {
   const g = curGame(); if (!g || !canEdit(g)) return;
   const row = (a, t, d) => '<button class="mrow" data-act="' + a + '"><b>' + t + '</b><span>' + d + '</span></button>';
-  openDlg('<h3>Manage ' + esc(g.name) + '</h3><div class="mlist">' + row('dPlayers', 'Players', 'Add, remove or rename. Upload a list. Make teams.') + (g.format === 'time' ? '' : row('shuffle', 'Shuffle the draw', 'Mix who plays whom.')) + row('dFormat', 'How it’s played', 'Knockout, groups, time ranking, pools, byes.') + row('dMore', 'Other settings', 'Day, prizes, awards, head, clear results, delete.') + '</div><button class="btn alt" data-d="close">Close</button>', () => {});
+  openDlg('<h3>Manage ' + esc(g.name) + '</h3><div class="mlist">' + row('dPlayers', 'Players', 'Add, remove or rename. Upload a list. Make teams.') + (g.format === 'time' ? '' : row('shuffle', 'Shuffle the draw', 'Mix who plays whom.')) + row('dFormat', 'How it’s played', 'Knockout, groups, time ranking, pools, byes.') + (M.overall(g).P ? row('dMove', 'Move a player to another pool', 'Change someone’s pool. Other results stay.') : '') + row('dMore', 'Other settings', 'Day, prizes, awards, head, clear results, delete.') + '</div><button class="btn alt" data-d="close">Close</button>', () => {});
 }
 const selOpts = (cur, opts) => opts.map(([v, t]) => '<option value="' + v + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + esc(t) + '</option>').join('');
 
+function moveDialog() {
+  const g = curGame(); if (!g || !canEdit(g)) return;
+  const P = M.overall(g).P; if (!P) { toast('This game has no pools.', { err: true }); return; }
+  const W = P.pools.filter(p => p.kind !== 'L');
+  const where = {}; W.forEach(p => p.names.forEach(n => { where[n] = p; }));
+  const names = Object.keys(where);
+  openDlg('<h3>Move a player</h3><p class="note">Pick a player and the pool where they should play. Results that are not affected stay as they are.</p><label class="f" for="mv-p">Player</label><select id="mv-p">' + names.map((n, i) => '<option value="' + i + '">' + esc(n) + ' · now in ' + esc(where[n].title) + '</option>').join('') + '</select><label class="f" for="mv-t" style="margin-top:10px">Move to</label><select id="mv-t">' + W.map(p => '<option value="' + p.i + '">' + esc(p.title) + ' (' + p.names.length + ')</option>').join('') + '</select><div class="row" style="margin-top:14px"><button class="btn" data-d="go">Move</button>' + (g.pmap && Object.keys(g.pmap).length ? '<button class="btn alt" data-d="undo">Undo all moves</button>' : '') + '<button class="btn alt" data-d="close">Cancel</button></div>', e => {
+    const b = e.target.closest('[data-d]'); if (!b) return;
+    if (b.dataset.d === 'go') {
+      const n = names[+$('mv-p').value], t = +$('mv-t').value;
+      if (where[n].i === t) { toast('Already in that pool.', { err: true }); return; }
+      if (where[n].names.length <= (P.f2 ? 3 : 2)) { toast('That pool would become too small.', { err: true }); return; }
+      $('dlg').close();
+      mutate((x, x0) => { x.pmap = Object.assign({}, x.pmap || {}); x.pmap[n] = t; prune(x, x0); return [{ kind: 'settings', text: n + ' moved from ' + where[n].title + ' to ' + W.find(p => p.i === t).title }]; });
+    }
+    if (b.dataset.d === 'undo') { $('dlg').close(); mutate((x, x0) => { x.pmap = {}; prune(x, x0); return [{ kind: 'settings', text: 'Player moves undone' }]; }); }
+  });
+}
 function playersDialog() {
   const g = curGame(); if (!g || !canEdit(g)) return;
   const kind = kindOf(g);
@@ -1308,9 +1360,11 @@ document.addEventListener('click', async e => {
   if (a === 'copy') return copyText(d.t);
   if (a === 'dPlayers') return playersDialog();
   if (a === 'dFormat') return formatDialog();
+  if (a === 'dMove') return moveDialog();
   if (a === 'dMore') return moreDialog();
   if (a === 'pool') { const gg = curGame(); if (gg) { POOLV[gg.id] = (d.v === 'all' || d.v === 'f') ? d.v : +d.v; renderAll(); } return; }
   if (a === 'shuffle') { if ($('dlg').open) $('dlg').close(); return shuffle(); }
+  if (a === 'undo') return undoChange(d.id);
   if (a === 'follow') { const i = FOLLOW.indexOf(d.id); if (i < 0) FOLLOW.push(d.id); else FOLLOW.splice(i, 1); LS.set('sd_follow', FOLLOW); toast(i < 0 ? 'You will get alerts for this game only (and other games you follow).' : FOLLOW.length ? 'Unfollowed.' : 'Unfollowed. You get alerts for all games again.'); renderAll(); return; }
   if (a === 'print1') return pdf([g], true);
   if (a === 'printall') return pdf(S.games, true);
