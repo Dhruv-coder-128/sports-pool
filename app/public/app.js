@@ -62,7 +62,7 @@ const rawGet = k => { try { return localStorage.getItem(k) || ''; } catch (e) { 
 const rawSet = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) { } };
 
 /* ---------------- state ---------------- */
-let S = { rev: 0, ev: 'Sports Day', me: { role: 'viewer', actor: 'viewer' }, games: [], trash: [], feed: [], hist: [] };
+let S = { rev: 0, ev: 'Sports Day', me: { role: 'viewer', actor: 'viewer' }, games: [], trash: [], feed: [], hist: [], ann: null };
 let KEY = rawGet('sd_key');
 let CUR = LS.get('sd_cur', '__home');
 let VIEW = LS.get('sd_view', innerWidth < 700 ? 'list' : 'tree'); if (VIEW !== 'tree') VIEW = 'list';
@@ -105,7 +105,7 @@ const EV = {
   live: { ic: 'play', t: 'Now playing' }, draw: { ic: 'shuffle', t: 'New draw' },
   names: { ic: 'users', t: 'Players' }, created: { ic: 'plus', t: 'New game' }, restored: { ic: 'reset', t: 'Restored' },
   settings: { ic: 'sliders', t: 'Settings' }, reset: { ic: 'reset', t: 'Reset' }, deleted: { ic: 'trash', t: 'Removed' },
-  multi: { ic: 'bell', t: 'Updates' }, err: { ic: 'alert', t: 'Problem' }, info: { ic: 'bell', t: 'Update' }
+  announce: { ic: 'bell', t: 'Announcement' }, multi: { ic: 'bell', t: 'Updates' }, err: { ic: 'alert', t: 'Problem' }, info: { ic: 'bell', t: 'Update' }
 };
 const evOf = k => EV[k] ? k : 'info';
 const evIcon = k => '<span class="kic k-' + evOf(k) + '">' + ic(EV[evOf(k)].ic, 17) + '</span>';
@@ -191,7 +191,7 @@ function applyState(s) {
     loaded = true;
     if (S.me.role === 'head' && game(S.me.gid) && !new URLSearchParams(location.search).has('keep')) CUR = S.me.gid;
   }
-  if (!(CUR === '__home' || ((CUR === '__admin' || CUR === '__fame') && isAdmin()) || game(CUR))) CUR = '__home';
+  if (!(CUR === '__home' || CUR === '__live' || CUR === '__me' || ((CUR === '__admin' || CUR === '__fame') && isAdmin()) || game(CUR))) CUR = '__home';
   safeRender();
 }
 function connect() {
@@ -485,6 +485,8 @@ function renderAll() {
   if (TV) { $('main').innerHTML = tvHtml(); return; }
   const g = curGame();
   if (CUR === '__home') $('main').innerHTML = homeHtml();
+  else if (CUR === '__live') $('main').innerHTML = liveHtmlPage();
+  else if (CUR === '__me') $('main').innerHTML = meHtml();
   else if (CUR === '__admin' && isAdmin()) $('main').innerHTML = adminHtml();
   else if (CUR === '__fame' && isAdmin()) $('main').innerHTML = fameHtml();
   else if (g) { $('main').innerHTML = gameHtml(g); SEEN[g.id] = g.v; LS.set('sd_seen', SEEN); }
@@ -504,7 +506,8 @@ function renderHead() {
   const bn = $('bnav');
   if (bn) {
     const it = (act, icon, label, id, on, extra) => '<button class="bn' + (on ? ' on' : '') + '" data-act="' + act + '"' + (id ? ' data-id="' + id + '"' : '') + '>' + ic(icon, 22) + (extra || '') + '<span>' + label + '</span></button>';
-    bn.innerHTML = it('tab', 'home', 'Home', '__home', CUR === '__home') + it('bell', 'bell', 'Updates', '', false, n ? '<i class="bnb">' + (n > 99 ? '99+' : n) + '</i>' : '') + (admin ? it('tab', 'send', 'Share', '__admin', CUR === '__admin') + it('tab', 'trophy', 'Winners', '__fame', CUR === '__fame') : it('account', 'user', 'Me', '', false) + it('theme', THEME === 'dark' ? 'sun' : 'moon', THEME === 'dark' ? 'Light' : 'Dark', '', false));
+    const nl = liveMatches().length;
+    bn.innerHTML = it('tab', 'home', 'Home', '__home', CUR === '__home') + it('tab', 'play', 'Live', '__live', CUR === '__live', nl ? '<i class="bnb live">' + nl + '</i>' : '') + it('tab', 'user', 'Me', '__me', CUR === '__me') + it('bell', 'bell', 'Updates', '', false, n ? '<i class="bnb">' + (n > 99 ? '99+' : n) + '</i>' : '');
     bn.hidden = !!TV;
   }
   $('tabs').innerHTML = CUR === '__home' ? '' : '<button class="back" data-act="tab" data-id="__home">' + ic('back', 18) + 'All games</button>';
@@ -755,6 +758,99 @@ function liveMatches() {
   });
   return out.sort((a, b) => b.t - a.t);
 }
+/* ---- announcements, Live page, My page ---- */
+function annHtml() {
+  const a = S.ann; if (!a || !a.text || LS.get('sd_annx', 0) === a.t) return '';
+  return '<div class="annc">' + evIcon('announce') + '<div><b>Announcement</b><span>' + esc(a.text) + '</span></div><button class="tx2" data-act="annx" aria-label="Close">&times;</button></div>';
+}
+function announceDialog() {
+  if (!isAdmin()) return;
+  openDlg('<h3>Announcement</h3><p class="note">Everyone sees this on the home page and gets an alert. For example: “Lunch at 1 pm” or “Badminton finals at 4 pm”.</p><textarea id="an-t" maxlength="200" style="min-height:110px" placeholder="Type your message">' + esc((S.ann && S.ann.text) || '') + '</textarea><div class="row" style="margin-top:12px"><button class="btn" data-d="send">Send</button>' + (S.ann ? '<button class="btn alt" data-d="clr">Remove current</button>' : '') + '<button class="btn alt" data-d="close">Cancel</button></div>', async e => {
+    const b = e.target.closest('[data-d]'); if (!b) return;
+    if (b.dataset.d === 'send' || b.dataset.d === 'clr') {
+      const text = b.dataset.d === 'clr' ? '' : $('an-t').value.trim();
+      if (b.dataset.d === 'send' && !text) { toast('Type a message first.', { err: true }); return; }
+      $('dlg').close();
+      try { await api('POST', '/api/announce', { text }); toast(text ? 'Announcement sent.' : 'Announcement removed.'); await refresh(); } catch (x) { toast(x.message, { err: true }); }
+    }
+  });
+}
+function allMatches(g) {
+  const out = [];
+  if (g.format === 'time') return out;
+  const O = M.overall(g);
+  const scan = (st, B, label) => B.R.forEach((rd, r) => rd.mt.forEach((mm, mi) => {
+    if (mm.bye) return;
+    const names = mm.gr.map(i => rd.slots[i].name), key = r + '-' + mi;
+    out.push({ g, label, round: rname(rd.slots.length, r), names: names.map(n => n || 'To be decided'), raw: names, w: mm.w, ready: mm.ready, live: !!(st && st.live && st.live[key] && mm.w == null), no: mm.no });
+  }));
+  if (O.P) { O.P.pools.forEach(p => scan(g.pools[p.i], p.B, p.title)); scan(g.main, O.P.fB, 'Finals'); } else scan(g.main, O.B, '');
+  return out;
+}
+function liveHtmlPage() {
+  const lm = liveMatches();
+  let h = '<div class="pagehead"><h2>Live</h2></div>';
+  h += lm.length ? liveHtml() : '<div class="card"><p class="note" style="margin:0">No match is being played right now. When a game head taps “Call to play”, it shows here.</p></div>';
+  const rows = [];
+  S.games.forEach(g => {
+    const pr = M.progress(g); if (pr.champ) return;
+    const nx = allMatches(g).filter(m => m.ready && m.w == null && !m.live).slice(0, 3);
+    if (nx.length) rows.push('<button class="gcard h' + hueOf(g) + ' upn" data-act="tab" data-id="' + esc(g.id) + '"><div class="gc-row">' + gicon(g) + '<div class="gc-main"><div class="gc-top"><h4>' + esc(g.name) + '</h4></div>' + nx.map(m => '<div class="upm"><span>' + esc(m.label ? m.label + ' · ' : '') + esc(m.round) + '</span><b>' + m.names.map(esc).join(' <em>vs</em> ') + '</b></div>').join('') + '</div></div></button>');
+  });
+  h += '<div class="sec">Up next</div>' + (rows.length ? '<div class="gcards">' + rows.join('') + '</div>' : '<div class="card"><p class="note" style="margin:0">Nothing is waiting to be played.</p></div>');
+  return h;
+}
+const ME = () => LS.get('sd_me', null);
+const isMine = (g, n, k) => M.persons(g, n).some(p => p.k === k) || (g.kind === 'solo' && M.normP(n) === k);
+function meSuggest(q) {
+  q = M.normP(q); if (q.length < 2) return '';
+  const seen = new Map();
+  S.games.forEach(g => g.names.forEach(n => M.persons(g, n).forEach(p => { if (p.k.includes(q) && !seen.has(p.k)) seen.set(p.k, p.d); })));
+  const arr = [...seen.entries()].slice(0, 12);
+  return arr.length ? arr.map(([k, d]) => '<button class="pf" data-act="setme" data-k="' + esc(k) + '" data-n="' + esc(d) + '"><b>' + esc(d) + '</b></button>').join('') : '<p class="note">No player found. Try another spelling.</p>';
+}
+function myMatches(k) {
+  const res = [];
+  S.games.forEach(g => {
+    const mine = g.names.filter(n => isMine(g, n, k)); if (!mine.length) return;
+    const pr = M.progress(g), O = M.overall(g);
+    const ms = allMatches(g).filter(m => m.raw.some(n => n && mine.includes(n)));
+    res.push({ g, mine, ms, pr, champ: O.champ && mine.includes(O.champ) });
+  });
+  return res;
+}
+function myNext(k) {
+  let live = null, next = null;
+  myMatches(k).forEach(r => r.ms.forEach(m => { if (m.live && !live) live = m; else if (m.ready && m.w == null && !m.live && !next) next = m; }));
+  return live ? { m: live, live: true } : next ? { m: next } : null;
+}
+function myCard() {
+  const me = ME(); if (!me) return '<button class="mycard" data-act="tab" data-id="__me">' + ic('user', 20) + '<div><b>Find your matches</b><span>Tell us your name once and see your next match here</span></div></button>';
+  const nx = myNext(me.k);
+  return '<button class="mycard' + (nx && nx.live ? ' live' : '') + '" data-act="tab" data-id="__me">' + ic('user', 20) + '<div><b>' + (nx ? (nx.live ? 'You are playing now' : 'Your next match') : 'Hi ' + esc(me.d.split(' ')[0])) + '</b><span>' + (nx ? esc(nx.m.g.name) + ' · ' + nx.m.names.map(esc).join(' vs ') : 'No match waiting for you right now') + '</span></div></button>';
+}
+function meHtml() {
+  const me = ME();
+  let h = '<div class="pagehead"><h2>My matches</h2>' + (me ? '<button class="btn alt sm" data-act="clrme">Not me</button>' : '') + '</div>';
+  if (!me) return h + '<div class="card"><h3>Who are you?</h3><p class="note">Type your name. We will show only your games, your next match, and alert you about your games.</p><input class="t" id="meq" placeholder="Your name" autocomplete="off"><div id="meres" class="pfl"></div></div>';
+  const rows = myMatches(me.k);
+  h += '<div class="hero2"><b>' + esc(me.d) + '</b><span>' + (rows.length ? rows.length + (rows.length > 1 ? ' games' : ' game') : 'Not in any game yet') + '</span></div>';
+  const nx = myNext(me.k);
+  if (nx) h += '<div class="card nxt' + (nx.live ? ' live' : '') + '"><h3>' + (nx.live ? 'Playing now' : 'Next match') + '</h3><div class="upm"><span>' + esc(nx.m.g.name) + (nx.m.label ? ' · ' + esc(nx.m.label) : '') + ' · ' + esc(nx.m.round) + '</span><b>' + nx.m.names.map(esc).join(' <em>vs</em> ') + '</b></div></div>';
+  if (!rows.length) return h + '<p class="note">We could not find this name in any game. Tap “Not me” and search again.</p>';
+  h += rows.map(r => {
+    const g = r.g;
+    const list = r.ms.map(m => {
+      const mi = m.raw.findIndex(n => n && r.mine.includes(n)), others = m.names.filter((x, i) => i !== mi);
+      let st, cls;
+      if (m.w != null) { const won = m.w === mi; st = won ? 'Won' : 'Lost'; cls = won ? 'w' : 'l'; }
+      else if (m.live) { st = 'Playing now'; cls = 'p'; } else if (m.ready) { st = 'Next'; cls = 'n'; } else { st = 'Waiting'; cls = 'x'; }
+      return '<div class="mrow2 ' + cls + '"><i></i><span>' + esc(m.round) + '</span><b>vs ' + (others.map(esc).join(', ') || '—') + '</b><em>' + st + '</em></div>';
+    }).join('');
+    return '<button class="gcard h' + hueOf(g) + '" data-act="tab" data-id="' + esc(g.id) + '"><div class="gc-row">' + gicon(g) + '<div class="gc-main"><div class="gc-top"><h4>' + esc(g.name) + '</h4>' + (r.champ ? '<span class="st done">' + ic('trophy', 14) + 'Winner</span>' : r.pr.champ ? '<span class="st done">Finished</span>' : '') + '</div><div class="gc-meta">' + esc(r.mine.join(', ')) + '</div></div></div><div class="mlist2">' + (list || '<span class="note">Matches appear once the draw is ready.</span>') + '</div></button>';
+  }).join('');
+  return h;
+}
 function vsHtml(m) {
   const mem = n => (m.g.members && m.g.members[n]) ? '<small>' + esc(m.g.members[n]) + '</small>' : '';
   return '<div class="lv-vs">' + m.names.map(n => '<div><b>' + esc(n) + '</b>' + mem(n) + '</div>').join(m.names.length === 2 ? '<em>VS</em>' : '') + '</div>';
@@ -803,9 +899,9 @@ function heroHtml(info) {
 function homeHtml() {
   const lids = new Set(liveMatches().map(m => m.g.id));
   const info = S.games.map(g => { const pr = M.progress(g); return { g, pr, o: M.overall(g), on: !pr.champ && (pr.done > 0 || lids.has(g.id)) }; });
-  let h = tickerHtml() + heroHtml(info) + liveHtml() + standHtml() + '<div class="pagehead"><h2>Games</h2></div>' + (isAdmin() ? '<div class="qa"><button data-act="newgame">' + ic('plus', 22) + '<span>New game</span></button><button data-act="tv">' + ic('tv', 22) + '<span>TV mode</span></button><button data-act="tab" data-id="__fame">' + ic('trophy', 22) + '<span>Winners</span></button><button data-act="tab" data-id="__admin">' + ic('send', 22) + '<span>Share</span></button></div>' : '');
+  let h = annHtml() + tickerHtml() + heroHtml(info) + liveHtml() + standHtml() + '<div class="pagehead"><h2>Games</h2></div>' + (isAdmin() ? '<div class="qa"><button data-act="newgame">' + ic('plus', 22) + '<span>New game</span></button><button data-act="tv">' + ic('tv', 22) + '<span>TV mode</span></button><button data-act="tab" data-id="__fame">' + ic('trophy', 22) + '<span>Winners</span></button><button data-act="tab" data-id="__admin">' + ic('send', 22) + '<span>Share</span></button><button data-act="announce">' + ic('bell', 22) + '<span>Announce</span></button></div>' : '');
   if (!S.games.length) return h + '<div class="card"><h3>No games yet</h3><p class="note">' + (isAdmin() ? 'Tap “Share links” and add your games with “Import games from file”, or tap “New game”.' : 'The organiser has not added any games yet. This page updates by itself.') + '</p></div>';
-  h += '<input class="t" id="pq" placeholder="Search a player to see their games" autocomplete="off" aria-label="Search a player"><div id="pres" class="pfl"></div>';
+  h += myCard() + '<input class="t" id="pq" placeholder="Search a player to see their games" autocomplete="off" aria-label="Search a player"><div id="pres" class="pfl"></div>';
   const card = ({ g, pr, o, on }) => {
     const pct = pr.total ? Math.round(pr.done * 100 / pr.total) : 0;
     const st = pr.champ ? '<span class="st done">' + ic('check', 14) + 'Finished</span>' : on ? '<span class="st live">Playing</span>' : '';
@@ -867,7 +963,7 @@ function openBell() {
     LS.set('sd_prefs', PREFS);
   };
 }
-function goGame(id) { if (id !== CUR && (id === '__home' || game(id) || ((id === '__admin' || id === '__fame') && isAdmin()))) { CUR = id; LS.set('sd_cur', CUR); renderAll(); scrollTo(0, 0); } }
+function goGame(id) { if (id !== CUR && (id === '__home' || id === '__live' || id === '__me' || game(id) || ((id === '__admin' || id === '__fame') && isAdmin()))) { CUR = id; LS.set('sd_cur', CUR); renderAll(); scrollTo(0, 0); } }
 
 /* ---------------- actions ---------------- */
 const hasRes = g => M.hasResults(g);
@@ -1365,6 +1461,10 @@ document.addEventListener('click', async e => {
   if (a === 'pool') { const gg = curGame(); if (gg) { POOLV[gg.id] = (d.v === 'all' || d.v === 'f') ? d.v : +d.v; renderAll(); } return; }
   if (a === 'shuffle') { if ($('dlg').open) $('dlg').close(); return shuffle(); }
   if (a === 'undo') return undoChange(d.id);
+  if (a === 'announce') return announceDialog();
+  if (a === 'annx') { LS.set('sd_annx', S.ann ? S.ann.t : 0); renderAll(); return; }
+  if (a === 'setme') { LS.set('sd_me', { k: d.k, d: d.n }); const gs = myMatches(d.k).map(r => r.g.id); gs.forEach(id => { if (!FOLLOW.includes(id)) FOLLOW.push(id); }); LS.set('sd_follow', FOLLOW); toast(gs.length ? 'Saved. You will get alerts for your ' + gs.length + (gs.length > 1 ? ' games.' : ' game.') : 'Saved.'); renderAll(); return; }
+  if (a === 'clrme') { LS.set('sd_me', null); renderAll(); return; }
   if (a === 'follow') { const i = FOLLOW.indexOf(d.id); if (i < 0) FOLLOW.push(d.id); else FOLLOW.splice(i, 1); LS.set('sd_follow', FOLLOW); toast(i < 0 ? 'You will get alerts for this game only (and other games you follow).' : FOLLOW.length ? 'Unfollowed.' : 'Unfollowed. You get alerts for all games again.'); renderAll(); return; }
   if (a === 'print1') return pdf([g], true);
   if (a === 'printall') return pdf(S.games, true);
@@ -1386,6 +1486,7 @@ document.addEventListener('keydown', e => {
 });
 document.addEventListener('change', e => { if (e.target && e.target.id === 'res-file' && e.target.files[0]) { restoreBackup(e.target.files[0]); e.target.value = ''; } });
 document.addEventListener('change', e => { if (e.target && e.target.id === 'imp-file' && e.target.files[0]) { importGames(e.target.files[0]); e.target.value = ''; } });
+document.addEventListener('input', e => { if (e.target && e.target.id === 'meq') $('meres').innerHTML = meSuggest(e.target.value); });
 document.addEventListener('input', e => { if (e.target && e.target.id === 'pq') $('pres').innerHTML = findPlayer(e.target.value); });
 document.addEventListener('change', e => {
   const t = e.target;

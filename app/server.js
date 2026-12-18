@@ -107,6 +107,7 @@ function stateFor(me) {
     games: db.games.filter(g => !g.deleted).map(g => pubGame(g, admin)),
     trash: admin ? db.games.filter(g => g.deleted).map(g => pubGame(g, true)) : [],
     feed: db.feed.slice(-120),
+    ann: db.ann || null,
     hist: admin ? db.hist.map(h => ({ id: h.id, t: h.t, gid: h.gid, g: h.g, by: h.by, text: h.text })).slice(-25) : me.role === 'head' ? db.hist.filter(h => h.gid === me.gid).map(h => ({ id: h.id, t: h.t, gid: h.gid, g: h.g, by: h.by, text: h.text })).slice(-10) : []
   };
 }
@@ -232,6 +233,13 @@ async function api(req, res, url) {
     }
     if (n) { addEvent(me, null, 'created', n + ' games restored from a backup'); commit(); }
     return send(res, 200, { restored: n });
+  }
+  if (method === 'POST' && p === '/api/announce') {
+    const text = M.str(body.text, 200);
+    db.ann = text ? { text, t: Date.now(), by: me.label } : null;
+    if (text) addEvent(me, null, 'announce', text);
+    commit();
+    return send(res, 200, { ok: true });
   }
   if (method === 'POST' && p === '/api/meta') {
     db.ev = M.str(body.ev, 60) || db.ev; commit();
